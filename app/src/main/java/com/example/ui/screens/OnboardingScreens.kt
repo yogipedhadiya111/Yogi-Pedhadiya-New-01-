@@ -121,7 +121,7 @@ fun SplashScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Image(
-                painter = painterResource(id = R.drawable.app_icon_foreground_1797958672940),
+                painter = painterResource(id = R.drawable.ic_messaflow_logo),
                 contentDescription = stringResource(R.string.app_name),
                 modifier = Modifier
                     .size(104.dp)
