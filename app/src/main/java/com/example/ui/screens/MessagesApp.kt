@@ -11,10 +11,16 @@ import android.os.PersistableBundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,11 +37,13 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,12 +52,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
 import com.example.R
+import com.example.ads.AdManager
+import com.example.ads.AdPlacement
+import com.example.ads.AnchoredAdaptiveBanner
 import com.example.data.PreferencesStore
 import com.example.model.AppScreen
 import com.example.model.AppTab
+import com.example.model.MessageCategory
 import com.example.model.OnboardingStep
 import com.example.sms.DefaultSmsHelper
 import com.example.ui.components.FloatingBottomNavBar
@@ -71,7 +86,12 @@ fun MessagesApp(
     val uiState by messagesViewModel.uiState.collectAsStateWithLifecycle()
     val aiUiState by aiChatViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    LaunchedEffect(uiState.onboardingStep) { if (uiState.onboardingStep == OnboardingStep.DONE) com.example.ads.AdManager.activityFrom(context)?.let { com.example.ads.AdManager.requestConsent(it) } }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(uiState.onboardingStep) {
+        if (uiState.onboardingStep == OnboardingStep.DONE) {
+            AdManager.activityFrom(context)?.let { AdManager.requestConsent(it) }
+        }
+    }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
@@ -81,6 +101,47 @@ fun MessagesApp(
     var showRemoveAdsDialog by remember { mutableStateOf(false) }
     var showHelpFeedbackDialog by remember { mutableStateOf(false) }
     var isInboxSelectionMode by remember { mutableStateOf(false) }
+    var homeBannerLoaded by remember { mutableStateOf(false) }
+
+    val isEligibleForAppOpen by rememberUpdatedState(
+        uiState.onboardingStep == OnboardingStep.DONE &&
+            uiState.screen is AppScreen.Home &&
+            uiState.selectedTab == AppTab.INBOX &&
+            !isInboxSelectionMode &&
+            !uiState.showNewMessageDialog,
+    )
+
+    DisposableEffect(lifecycleOwner) {
+        var returnedFromBackground = false
+        var wasStoppedForAd = false
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    wasStoppedForAd = AdManager.isFullscreenAdShowing
+                    if (!wasStoppedForAd) {
+                        returnedFromBackground = true
+                    }
+                }
+                Lifecycle.Event.ON_RESUME -> {
+                    if (returnedFromBackground && !wasStoppedForAd && isEligibleForAppOpen) {
+                        returnedFromBackground = false
+                        val activity = AdManager.activityFrom(context)
+                        activity?.window?.decorView?.post {
+                            if (!activity.isFinishing && !activity.isDestroyed && isEligibleForAppOpen) {
+                                AdManager.maybeShowAppOpen(activity, isEligible = true)
+                            }
+                        }
+                    } else {
+                        returnedFromBackground = false
+                        wasStoppedForAd = false
+                    }
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(uiState.preferences.cloudGeminiEnabled) {
         aiChatViewModel.syncCloudGeminiEnabled(uiState.preferences.cloudGeminiEnabled)
@@ -214,9 +275,21 @@ fun MessagesApp(
             uiState.conversations.sumOf { conv -> conv.messages.count { it.isStarred } }
     }
 
+    @OptIn(ExperimentalLayoutApi::class)
+    val imeVisible = WindowInsets.isImeVisible
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isCompactWidth = maxWidth < 600.dp
         val isExpanded = maxWidth >= 840.dp
+        val canShowHomeBottomBanner = !isExpanded &&
+            !isInboxSelectionMode &&
+            !imeVisible &&
+            maxHeight >= 640.dp &&
+            uiState.selectedTab == AppTab.INBOX &&
+            uiState.selectedCategory != MessageCategory.PERSONAL
+
+        LaunchedEffect(canShowHomeBottomBanner) {
+            if (!canShowHomeBottomBanner) homeBannerLoaded = false
+        }
 
         Box(modifier = Modifier.fillMaxSize()) {
             when (uiState.onboardingStep) {
@@ -340,17 +413,18 @@ fun MessagesApp(
                         ) { screen ->
                             when (screen) {
                                 is AppScreen.Home -> {
-                                    Row(modifier = Modifier.fillMaxSize()) {
-                                        if (isExpanded) {
-                                            SideNavigationRail(
-                                                selectedTab = uiState.selectedTab,
-                                                onTabSelected = messagesViewModel::selectTab,
-                                            )
-                                        }
+                                    Column(modifier = Modifier.fillMaxSize()) {
+                                        Row(modifier = Modifier.weight(1f)) {
+                                            if (isExpanded) {
+                                                SideNavigationRail(
+                                                    selectedTab = uiState.selectedTab,
+                                                    onTabSelected = messagesViewModel::selectTab,
+                                                )
+                                            }
 
-                                        Box(modifier = Modifier.weight(1f)) {
-                                            when (uiState.selectedTab) {
-                                                AppTab.INBOX -> InboxScreen(
+                                            Box(modifier = Modifier.weight(1f)) {
+                                                when (uiState.selectedTab) {
+                                                    AppTab.INBOX -> InboxScreen(
                                                     uiState = uiState,
                                                     onOpenMenu = { scope.launch { drawerState.open() } },
                                                     onOpenSettings = messagesViewModel::openSettings,
@@ -436,6 +510,7 @@ fun MessagesApp(
                                                     },
                                                     onRetryLoadSms = messagesViewModel::loadRealSms,
                                                     onSelectionModeChange = { active -> isInboxSelectionMode = active },
+                                                    bottomBannerLoaded = homeBannerLoaded,
                                                 )
 
                                                 AppTab.AI_CHAT -> AiChatScreen(
@@ -468,40 +543,54 @@ fun MessagesApp(
                                                 )
                                             }
 
-                                            if (uiState.selectedTab == AppTab.INBOX) {
-                                                FloatingActionButton(
-                                                    onClick = { messagesViewModel.openNewMessageDialog() },
-                                                    shape = RoundedCornerShape(16.dp),
-                                                    containerColor = MaterialTheme.colorScheme.primary,
-                                                    contentColor = Color.White,
-                                                    elevation = FloatingActionButtonDefaults.elevation(
-                                                        defaultElevation = 6.dp,
-                                                    ),
-                                                    modifier = Modifier
-                                                        .align(Alignment.BottomEnd)
-                                                        .navigationBarsPadding()
-                                                        .padding(
-                                                            end = 20.dp,
-                                                            bottom = if (isExpanded || isInboxSelectionMode) 24.dp else 96.dp,
+                                                if (uiState.selectedTab == AppTab.INBOX) {
+                                                    FloatingActionButton(
+                                                        onClick = { messagesViewModel.openNewMessageDialog() },
+                                                        shape = RoundedCornerShape(16.dp),
+                                                        containerColor = MaterialTheme.colorScheme.primary,
+                                                        contentColor = Color.White,
+                                                        elevation = FloatingActionButtonDefaults.elevation(
+                                                            defaultElevation = 6.dp,
+                                                        ),
+                                                        modifier = Modifier
+                                                            .align(Alignment.BottomEnd)
+                                                            .then(if (homeBannerLoaded) Modifier else Modifier.navigationBarsPadding())
+                                                            .padding(
+                                                                end = 20.dp,
+                                                                bottom = if (isExpanded || isInboxSelectionMode) 24.dp else 96.dp,
+                                                            )
+                                                            .size(56.dp)
+                                                            .testTag("compose_fab"),
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.ChatBubble,
+                                                            contentDescription = stringResource(R.string.compose_new_message),
+                                                            modifier = Modifier.size(24.dp),
                                                         )
-                                                        .size(56.dp)
-                                                        .testTag("compose_fab"),
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.ChatBubble,
-                                                        contentDescription = stringResource(R.string.compose_new_message),
-                                                        modifier = Modifier.size(24.dp),
+                                                    }
+                                                }
+
+                                                if (!isExpanded && !isInboxSelectionMode) {
+                                                    FloatingBottomNavBar(
+                                                        selectedTab = uiState.selectedTab,
+                                                        onTabSelected = messagesViewModel::selectTab,
+                                                        applyNavigationBarsPadding = !homeBannerLoaded,
+                                                        modifier = Modifier.align(Alignment.BottomCenter),
                                                     )
                                                 }
                                             }
+                                        }
 
-                                            if (!isExpanded && !isInboxSelectionMode) {
-                                                FloatingBottomNavBar(
-                                                    selectedTab = uiState.selectedTab,
-                                                    onTabSelected = messagesViewModel::selectTab,
-                                                    modifier = Modifier.align(Alignment.BottomCenter),
-                                                )
-                                            }
+                                        if (canShowHomeBottomBanner) {
+                                            AnchoredAdaptiveBanner(
+                                                placement = AdPlacement.BANNER_HOME_BOTTOM,
+                                                visible = true,
+                                                onLoadedChange = { homeBannerLoaded = it },
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .background(MaterialTheme.colorScheme.surface)
+                                                    .then(if (homeBannerLoaded) Modifier.navigationBarsPadding() else Modifier),
+                                            )
                                         }
                                     }
                                 }
@@ -686,7 +775,7 @@ fun MessagesApp(
                 }
             }
 
-            // Snackbar positioned cleanly above floating bottom bar when on Home
+            // Snackbar positioned cleanly above floating bottom bar and docked banner when on Home
             SnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier
@@ -694,7 +783,7 @@ fun MessagesApp(
                     .navigationBarsPadding()
                     .padding(
                         bottom = if (uiState.onboardingStep == OnboardingStep.DONE && uiState.screen is AppScreen.Home) {
-                            96.dp
+                            if (homeBannerLoaded) 156.dp else 96.dp
                         } else {
                             16.dp
                         }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -79,6 +80,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import com.example.R
+import com.example.ads.AdPlacement
+import com.example.ads.NativeAdCard
+import com.example.ads.NativeAdStyle
 import com.example.model.AppLanguage
 import com.example.ui.theme.MessagesBlue
 import com.example.util.openAppDetailsSettings
@@ -559,7 +563,7 @@ fun LanguageSelectionScreen(
         }
     }
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
@@ -567,6 +571,8 @@ fun LanguageSelectionScreen(
             .navigationBarsPadding()
             .testTag("language_selection_screen"),
     ) {
+        val showLargeNativeAd = maxHeight >= 620.dp && maxWidth < maxHeight
+        Column(modifier = Modifier.fillMaxSize()) {
         // Header matching reference screenshot: bold title + bright blue Done pill
         Row(
             modifier = Modifier
@@ -810,6 +816,16 @@ fun LanguageSelectionScreen(
                     }
                 }
             }
+        }
+
+        if (showLargeNativeAd) {
+            NativeAdCard(
+                placement = AdPlacement.NATIVE_LANGUAGE_LARGE,
+                style = NativeAdStyle.LARGE,
+                cacheKey = "language_large",
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+            )
+        }
         }
     }
 }

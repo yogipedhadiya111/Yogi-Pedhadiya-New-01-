@@ -27,7 +27,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,9 +46,13 @@ import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Password
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.SearchOff
@@ -100,6 +104,10 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ads.AdConfig
+import com.example.ads.AdPlacement
+import com.example.ads.NativeAdCard
+import com.example.ads.NativeAdStyle
 import com.example.data.PreferencesStore
 import com.example.model.Conversation
 import com.example.model.InboxUiState
@@ -135,6 +143,7 @@ fun InboxScreen(
     onDeleteSelected: (List<String>, () -> Unit) -> Unit,
     onRetryLoadSms: () -> Unit,
     onSelectionModeChange: (Boolean) -> Unit = {},
+    bottomBannerLoaded: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -254,6 +263,24 @@ fun InboxScreen(
             selectedIdsList + conversationId
         }
     }
+
+    val showHomeTopNativeAd = !isSelectionMode &&
+        uiState.selectedCategory == MessageCategory.ALL &&
+        uiState.searchQuery.isBlank() &&
+        uiState.smsLoadState is SmsLoadState.Loaded &&
+        filteredConversations.isNotEmpty()
+
+    val showPersonalTopNativeAd = !isSelectionMode &&
+        uiState.selectedCategory == MessageCategory.PERSONAL &&
+        uiState.searchQuery.isBlank() &&
+        uiState.smsLoadState is SmsLoadState.Loaded &&
+        filteredConversations.size >= AdConfig.PERSONAL_NATIVE_MIN_LIST_SIZE
+
+    val showInlineNativeAds = !isSelectionMode &&
+        uiState.selectedCategory == MessageCategory.ALL &&
+        uiState.searchQuery.isBlank() &&
+        uiState.smsLoadState is SmsLoadState.Loaded &&
+        filteredConversations.size >= AdConfig.INLINE_NATIVE_MIN_LIST_SIZE
 
     val showNonOtpAd = !isSelectionMode &&
         uiState.selectedCategory != MessageCategory.OTPS &&
@@ -415,7 +442,14 @@ fun InboxScreen(
             }
 
             else -> {
-                val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                val navBottom = if (bottomBannerLoaded) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                val inlineAdAfterSet = remember(filteredConversations.size, showInlineNativeAds) {
+                    if (showInlineNativeAds) {
+                        AdConfig.inlineNativeInsertAfterIndices(filteredConversations.size).toSet()
+                    } else {
+                        emptySet()
+                    }
+                }
                 @OptIn(ExperimentalMaterial3Api::class)
                 PullToRefreshBox(
                     isRefreshing = isPullRefreshing,
@@ -436,10 +470,30 @@ fun InboxScreen(
                             bottom = navBottom + if (isSelectionMode) 112.dp else 188.dp,
                         ),
                     ) {
-                        items(
+                        if (showHomeTopNativeAd) {
+                            item(key = "native_home_top") {
+                                NativeAdCard(
+                                    placement = AdPlacement.NATIVE_HOME_TOP,
+                                    style = NativeAdStyle.COMPACT,
+                                    cacheKey = "home_top",
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                )
+                            }
+                        } else if (showPersonalTopNativeAd) {
+                            item(key = "native_personal_top") {
+                                NativeAdCard(
+                                    placement = AdPlacement.NATIVE_PERSONAL_TOP,
+                                    style = NativeAdStyle.COMPACT,
+                                    cacheKey = "personal_top",
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                )
+                            }
+                        }
+
+                        itemsIndexed(
                             items = filteredConversations,
-                            key = { it.id },
-                        ) { conversation ->
+                            key = { _, item -> item.id },
+                        ) { index, conversation ->
                             val isSelected = conversation.id in selectedIdSet
                             SwipeableConversationItem(
                                 conversation = conversation,
@@ -476,12 +530,15 @@ fun InboxScreen(
                                     onCopyOtp = onCopyOtp,
                                 )
                             }
-                        }
 
-                        if (showNonOtpAd) {
-                            item(key = "ad_placeholder_footer") {
-                                Spacer(modifier = Modifier.height(16.dp))
-                                com.example.ads.InlineAdBanner(modifier = Modifier.padding(horizontal = 16.dp))
+                            if (index in inlineAdAfterSet) {
+                                val slot = (index + 1) / AdConfig.INLINE_NATIVE_INTERVAL_ROWS
+                                NativeAdCard(
+                                    placement = AdPlacement.NATIVE_HOME_INLINE,
+                                    style = NativeAdStyle.INLINE,
+                                    cacheKey = "home_inline_$slot",
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                )
                             }
                         }
                     }
@@ -1350,6 +1407,19 @@ private fun GenericCategoryEmptyState(
     modifier: Modifier = Modifier,
 ) {
     val label = stringResource(categoryLabelRes(category))
+    val icon = when (category) {
+        MessageCategory.PERSONAL -> Icons.Rounded.Forum
+        MessageCategory.TRANSACTIONS -> Icons.Rounded.AccountBalanceWallet
+        MessageCategory.OTPS -> Icons.Rounded.Password
+        MessageCategory.OFFERS -> Icons.Rounded.LocalOffer
+        else -> Icons.Rounded.Forum
+    }
+    val subtitleRes = when (category) {
+        MessageCategory.PERSONAL -> R.string.empty_personal_subtitle
+        MessageCategory.TRANSACTIONS -> R.string.empty_transactions_subtitle
+        MessageCategory.OTPS -> R.string.empty_otps_subtitle
+        else -> R.string.empty_category_subtitle
+    }
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
@@ -1358,14 +1428,38 @@ private fun GenericCategoryEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
+        Box(
+            modifier = Modifier
+                .size(104.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(36.dp),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = stringResource(R.string.empty_category_subtitle),
+            text = stringResource(subtitleRes),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

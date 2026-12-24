@@ -82,6 +82,8 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ads.AdPlacement
+import com.example.ads.AnchoredAdaptiveBanner
 import com.example.data.PreferencesStore
 import com.example.model.Conversation
 import com.example.model.ScheduledSms
@@ -258,6 +260,10 @@ fun ArchivedScreen(
                 }
             }
         }
+        AnchoredAdaptiveBanner(
+            placement = AdPlacement.BANNER_ARCHIVED,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -276,16 +282,29 @@ fun ScheduledScreen(
     var pendingDeleteItem by remember { mutableStateOf<ScheduledSms?>(null) }
     val savedNotice = stringResource(R.string.schedule_saved_notice)
 
+    var scheduledBannerLoaded by remember { mutableStateOf(false) }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            AnchoredAdaptiveBanner(
+                placement = AdPlacement.BANNER_SCHEDULED,
+                visible = !showCreateDialog,
+                onLoadedChange = { scheduledBannerLoaded = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .then(if (scheduledBannerLoaded) Modifier.navigationBarsPadding() else Modifier),
+            )
+        },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showCreateDialog = true },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = Color.White,
                 modifier = Modifier
-                    .navigationBarsPadding()
+                    .then(if (scheduledBannerLoaded) Modifier else Modifier.navigationBarsPadding())
                     .testTag("add_scheduled_sms_fab"),
             ) {
                 Icon(
@@ -794,6 +813,10 @@ fun StarredScreen(
                 }
             }
         }
+        AnchoredAdaptiveBanner(
+            placement = AdPlacement.BANNER_STARRED,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -926,6 +949,11 @@ fun BlockAndSpamScreen(
                 }
             }
         }
+        Spacer(modifier = Modifier.height(6.dp))
+        AnchoredAdaptiveBanner(
+            placement = AdPlacement.BANNER_BLOCKED,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -941,16 +969,29 @@ fun BlockedNumbersScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     val sorted = remember(blockedNumbers) { blockedNumbers.sorted() }
 
+    var blockedBannerLoaded by remember { mutableStateOf(false) }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            AnchoredAdaptiveBanner(
+                placement = AdPlacement.BANNER_BLOCKED,
+                visible = !showAddDialog,
+                onLoadedChange = { blockedBannerLoaded = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .then(if (blockedBannerLoaded) Modifier.navigationBarsPadding() else Modifier),
+            )
+        },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showAddDialog = true },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = Color.White,
                 modifier = Modifier
-                    .navigationBarsPadding()
+                    .then(if (blockedBannerLoaded) Modifier else Modifier.navigationBarsPadding())
                     .testTag("add_blocked_number_fab"),
             ) {
                 Icon(

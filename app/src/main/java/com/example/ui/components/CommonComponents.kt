@@ -350,12 +350,13 @@ fun FloatingBottomNavBar(
     selectedTab: AppTab,
     onTabSelected: (AppTab) -> Unit,
     modifier: Modifier = Modifier,
+    applyNavigationBarsPadding: Boolean = true,
 ) {
     val extraColors = LocalMessagesExtraColors.current
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
+            .then(if (applyNavigationBarsPadding) Modifier.navigationBarsPadding() else Modifier)
             .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {

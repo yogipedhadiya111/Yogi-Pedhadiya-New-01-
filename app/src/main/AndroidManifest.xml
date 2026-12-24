@@ -5,19 +5,9 @@
     <!-- ML Kit GenAI Prompt API requires API 26+; all calls are strictly guarded at runtime with SDK_INT >= O -->
     <uses-sdk tools:overrideLibrary="com.google.mlkit.genai.prompt,com.google.mlkit.genai.common" />
 
-    <!-- Retained for Google Play services compatibility and future user-initiated features; cloud AI and Analytics remain disabled -->
+    <!-- Required by Google Mobile Ads SDK for ad delivery and UMP consent -->
     <uses-permission android:name="android.permission.INTERNET" />
-
-    <!-- Strip advertising-ID permissions merged transitively by firebase-analytics while no ads or Ad ID tracking exist -->
-    <uses-permission
-        android:name="com.google.android.gms.permission.AD_ID"
-        tools:node="remove" />
-    <uses-permission
-        android:name="android.permission.ACCESS_ADSERVICES_AD_ID"
-        tools:node="remove" />
-    <uses-permission
-        android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION"
-        tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- SMS permissions: accessed ONLY when the user explicitly sets Messages as Default SMS app (ROLE_SMS) -->
     <uses-permission android:name="android.permission.READ_SMS" />

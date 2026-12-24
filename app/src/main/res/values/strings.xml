@@ -23,6 +23,9 @@
     <string name="empty_inbox_title">No messages yet</string>
     <string name="empty_inbox_subtitle">Your device SMS inbox is currently empty. New text messages will appear here.</string>
     <string name="empty_category_subtitle">No conversations in this category yet.</string>
+    <string name="empty_personal_subtitle">Chats with friends, family, and contacts will appear here.</string>
+    <string name="empty_transactions_subtitle">Banking alerts, bills, and payment updates will appear here.</string>
+    <string name="empty_otps_subtitle">One-time verification codes will appear here and stay strictly on your device.</string>
     <string name="empty_search_title">No matching messages</string>
     <string name="empty_search_subtitle">Try a different sender name or keyword.</string>
     <string name="loading_sms_label">Loading your messages…</string>
@@ -42,7 +45,7 @@
     <string name="privacy_policy_url_missing">Add your public HTTPS Privacy Policy URL in privacy_policy_url before Play Store release.</string>
     <string name="privacy_policy_url_unavailable">No browser app is available to open the Privacy Policy link.</string>
     <string name="terms_body">Messages is a local-first SMS app. SMS messages, OTPs, and transactions are kept on your device and are never uploaded to servers, analytics, or ad networks. Optional AI features run only when you explicitly submit text or a single photo.</string>
-    <string name="privacy_policy_body">Your SMS inbox, OTPs, contacts, and transaction texts stay on your device. They are read and sent only when you set Messages as your default SMS app (ROLE_SMS). Messages never uploads SMS content, phone numbers, or OTPs to servers, analytics, or ad networks. Local backups are saved only to a file you choose via Android Storage Access Framework. No ads or Advertising ID permissions are active in this build. Firebase Analytics SDK is bundled with the Firebase project configuration, but collection, Advertising ID, ad personalization, and automatic screen reporting are disabled by default. On-device Gemini Nano (if supported by your device) runs locally; no cloud AI API is configured.</string>
+    <string name="privacy_policy_body">Your SMS inbox, OTPs, contacts, and transaction texts stay on your device. They are read and sent only when you set Messages as your default SMS app (ROLE_SMS). Messages never uploads SMS content, phone numbers, or OTPs to servers, analytics, or ad networks. Local backups are saved only to a file you choose via Android Storage Access Framework. Google AdMob displays ads using Google Mobile Ads SDK and Google User Messaging Platform (UMP) consent where required; AdMob may use the Advertising ID and basic device/ad-performance signals according to your consent choices, never your SMS text, OTPs, or contacts. You can update ad consent choices in Settings when required in your region. Firebase Analytics collection, Advertising ID collection, ad personalization, and automatic screen reporting remain disabled by default. On-device Gemini Nano (if supported by your device) runs locally; no cloud AI API is configured.</string>
     <string name="continue_button">Continue</string>
     <string name="done_button">Done</string>
     <string name="default_sms_setup_title">Set Messages as your default SMS app</string>
@@ -290,7 +293,9 @@
     <string name="settings_ai_local_note">No paid or cloud AI service is configured. Only on-device Gemini Nano (when supported) or local Smart Tools are used.</string>
     <string name="about_messages_title">About Messages</string>
     <string name="about_messages_package">Package ID</string>
-    <string name="about_messages_privacy">SMS messages, OTPs, contacts, and backups stay on your device. Firebase Analytics collection is disabled by default.</string>
+    <string name="about_messages_privacy">SMS messages, OTPs, contacts, and backups stay on your device and are never sent to ads or analytics. Google AdMob ads use UMP consent where required. Firebase Analytics collection is disabled by default.</string>
+    <string name="settings_ad_privacy_options">Ad privacy options</string>
+    <string name="settings_ad_privacy_options_subtitle">Manage your Google AdMob consent choices</string>
     <string name="pick_contact_cd">Pick a contact phone number</string>
     <string name="pick_contact_unavailable">No contacts picker is available. Enter a phone number manually.</string>
     <string name="pick_contact_failed">Could not read that contact number. Enter it manually instead.</string>

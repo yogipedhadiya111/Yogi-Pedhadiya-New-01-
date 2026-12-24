@@ -13,27 +13,32 @@ val DarkTextSecondary = Color(0xFF9EA4B0)
 val DarkOutline = Color(0xFF343842)
 val DarkOutlineSubtle = Color(0xFF2A2D35)
 
-// Bright primary blue
-val MessagesBlue = Color(0xFF2F7CF6)
-val MessagesBluePressed = Color(0xFF2568D6)
-val MessagesBlueLight = Color(0xFF63A1FF)
-val MessagesBlueContainer = Color(0xFF1A3563)
-val MessagesOnBlueContainer = Color(0xFFD6E6FF)
+// MessaFlow brand palette: Blue #2563EB, Indigo #4338CA, Cyan #22D3EE, White #FFFFFF
+val MessaFlowBlue = Color(0xFF2563EB)
+val MessaFlowIndigo = Color(0xFF4338CA)
+val MessaFlowCyan = Color(0xFF22D3EE)
+val MessaFlowWhite = Color(0xFFFFFFFF)
+
+val MessagesBlue = MessaFlowBlue
+val MessagesBluePressed = MessaFlowIndigo
+val MessagesBlueLight = MessaFlowCyan
+val MessagesBlueContainer = Color(0xFF1A3168)
+val MessagesOnBlueContainer = Color(0xFFDBEAFE)
 
 // Sent & Received bubbles (dark)
-val DarkSentBubble = Color(0xFF245BB5)
+val DarkSentBubble = MessaFlowIndigo
 val DarkReceivedBubble = Color(0xFF24272E)
 
 // Light mode alternative for theme toggle
-val LightBackground = Color(0xFFF6F7FA)
-val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceRaised = Color(0xFFECEFF4)
-val LightSurfaceHigh = Color(0xFFE2E6EE)
+val LightBackground = Color(0xFFF6F8FC)
+val LightSurface = MessaFlowWhite
+val LightSurfaceRaised = Color(0xFFECEFF6)
+val LightSurfaceHigh = Color(0xFFE2E6F0)
 val LightTextPrimary = Color(0xFF14161B)
-val LightTextSecondary = Color(0xFF5D6472)
-val LightOutline = Color(0xFFD4D9E2)
-val LightSentBubble = Color(0xFF2F7CF6)
-val LightReceivedBubble = Color(0xFFE9EDF5)
+val LightTextSecondary = Color(0xFF5A6272)
+val LightOutline = Color(0xFFD2D8E4)
+val LightSentBubble = MessaFlowBlue
+val LightReceivedBubble = Color(0xFFE9EEF7)
 
 // Status accents
 val StatusError = Color(0xFFEF6B6B)
