@@ -1,0 +1,6 @@
+{
+  "name": "Messages",
+  "description": "Privacy-first dark-mode Android SMS messaging app with categorized inbox, OTP copy helper, optional system dialer launcher, and user-initiated AI Chat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

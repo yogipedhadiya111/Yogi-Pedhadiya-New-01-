@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "423331699070",
+    "project_id": "yogi-messages-android",
+    "storage_bucket": "yogi-messages-android.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:423331699070:android:26123f2581c9c78b823b2f",
+        "android_client_info": {
+          "package_name": "com.yogipedhadiya.sms.messages"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC2PTlXYyvQm-4bVxRJyYJI1N4ftYbmjUs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
