@@ -37,13 +37,14 @@ import com.example.util.readPickedPhoneNumber
 @Composable
 fun NewMessageDialog(
     initialRecipient: String?,
+    initialMessage: String? = null,
     onDismiss: () -> Unit,
     onCreate: (recipient: String, body: String) -> Unit,
     onShowMessage: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     var recipient by rememberSaveable { mutableStateOf(initialRecipient.orEmpty()) }
-    var message by rememberSaveable { mutableStateOf("") }
+    var message by rememberSaveable { mutableStateOf(initialMessage.orEmpty()) }
     val pickerUnavailable = stringResource(R.string.pick_contact_unavailable)
     val pickerFailed = stringResource(R.string.pick_contact_failed)
 

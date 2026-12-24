@@ -1,6 +1,10 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,11 +41,14 @@ import androidx.compose.material.icons.outlined.Mms
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Policy
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Swipe
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -79,6 +86,7 @@ import com.example.model.InboxUiState
 import com.example.model.OnDeviceAiStatus
 import com.example.model.SwipeAction
 import com.example.model.ThemeMode
+import com.example.notifications.NotificationHelper
 import com.example.util.openPrivacyPolicy
 import com.example.util.openAppDetailsSettings
 import com.example.viewmodel.AiChatUiState
@@ -89,9 +97,14 @@ fun SettingsScreen(
     aiUiState: AiChatUiState,
     onBack: () -> Unit,
     onThemeModeSelected: (ThemeMode) -> Unit,
+    onOpenThemeModeScreen: () -> Unit = {},
     onFontSizeSelected: (AppFontSize) -> Unit,
     onUseSystemFontChanged: (Boolean) -> Unit,
     onNotificationsToggled: (Boolean) -> Unit,
+    onQuickAccessNotificationToggled: (Boolean) -> Unit = {},
+    onEngagementNotificationsToggled: (Boolean) -> Unit = {},
+    onQuietHoursChanged: (startHour: Int, endHour: Int) -> Unit = { _, _ -> },
+    onOpenNotificationSettings: () -> Unit = {},
     onDelayedSendSelected: (Int) -> Unit,
     onSwipeLeftSelected: (SwipeAction) -> Unit,
     onSwipeRightSelected: (SwipeAction) -> Unit,
@@ -118,6 +131,35 @@ fun SettingsScreen(
     var showDelayedSendDialog by remember { mutableStateOf(false) }
     var showSwipeDialog by remember { mutableStateOf(false) }
     var showSignatureDialog by remember { mutableStateOf(false) }
+    var showQuietHoursDialog by remember { mutableStateOf(false) }
+    var pendingNotifToggle by remember { mutableStateOf<String?>(null) }
+
+    val notifPermissionNeededMsg = stringResource(R.string.settings_notif_permission_needed)
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val pending = pendingNotifToggle
+        pendingNotifToggle = null
+        if (granted) {
+            when (pending) {
+                "quick_access" -> onQuickAccessNotificationToggled(true)
+                "engagement" -> onEngagementNotificationsToggled(true)
+            }
+        } else {
+            onShowMessage(notifPermissionNeededMsg)
+        }
+    }
+
+    fun requestNotifPermissionOrRun(tag: String, onPermitted: () -> Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !NotificationHelper.hasNotificationPermission(context)
+        ) {
+            pendingNotifToggle = tag
+            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            onPermitted()
+        }
+    }
 
     val syncStartedNotice = stringResource(R.string.settings_sync_started)
 
@@ -228,6 +270,10 @@ fun SettingsScreen(
                     SectionLabel(stringResource(R.string.settings_section_appearance))
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenThemeModeScreen)
+                            .testTag("settings_open_theme_mode_screen"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -307,6 +353,122 @@ fun SettingsScreen(
                     }
                 }
 
+                // Notifications section (Quick Access shortcuts & Daily Tips — no foreground service)
+                SettingsCard {
+                    SectionLabel(stringResource(R.string.settings_notifications))
+                    Spacer(modifier = Modifier.height(6.dp))
+                    val qaDismissed = remember(prefs.quickAccessNotificationEnabled) {
+                        NotificationHelper.isQuickAccessDismissed(context)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Notifications,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.secondary,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_quick_access_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = if (prefs.quickAccessNotificationEnabled && qaDismissed) {
+                                    stringResource(R.string.settings_quick_access_dismissed_note)
+                                } else {
+                                    stringResource(R.string.settings_quick_access_subtitle)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = prefs.quickAccessNotificationEnabled,
+                            onCheckedChange = { checked ->
+                                if (checked) {
+                                    requestNotifPermissionOrRun("quick_access") {
+                                        onQuickAccessNotificationToggled(true)
+                                    }
+                                } else {
+                                    onQuickAccessNotificationToggled(false)
+                                }
+                            },
+                            modifier = Modifier.testTag("settings_quick_access_switch"),
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Notifications,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.secondary,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_engagement_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_engagement_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = prefs.engagementNotificationsEnabled,
+                            onCheckedChange = { checked ->
+                                if (checked) {
+                                    requestNotifPermissionOrRun("engagement") {
+                                        onEngagementNotificationsToggled(true)
+                                    }
+                                } else {
+                                    onEngagementNotificationsToggled(false)
+                                }
+                            },
+                            modifier = Modifier.testTag("settings_engagement_switch"),
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    SettingsClickableRow(
+                        icon = Icons.Outlined.Schedule,
+                        title = stringResource(R.string.settings_quiet_hours_title),
+                        subtitle = stringResource(
+                            R.string.settings_quiet_hours_summary,
+                            prefs.quietHoursStartHour,
+                            prefs.quietHoursEndHour,
+                        ),
+                        onClick = { showQuietHoursDialog = true },
+                        testTag = "settings_quiet_hours_row",
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    SettingsClickableRow(
+                        icon = Icons.Outlined.Notifications,
+                        title = stringResource(R.string.notif_settings_title),
+                        subtitle = stringResource(R.string.notif_settings_subtitle),
+                        onClick = onOpenNotificationSettings,
+                        testTag = "settings_open_notification_settings_row",
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.settings_notif_incoming_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
                 // Messaging section
                 SettingsCard {
                     SectionLabel(stringResource(R.string.settings_section_messaging))
@@ -323,12 +485,6 @@ fun SettingsScreen(
                         subtitle = langLabel,
                         onClick = onOpenLanguageSettings,
                         testTag = "settings_language_row",
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    SettingsStatusRow(
-                        icon = Icons.Outlined.Notifications,
-                        title = stringResource(R.string.settings_notifications),
-                        status = stringResource(R.string.settings_notifications_unavailable_status),
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsClickableRow(
@@ -789,6 +945,93 @@ fun SettingsScreen(
                 }
             },
         )
+    }
+
+    if (showQuietHoursDialog) {
+        var startDraft by remember(prefs.quietHoursStartHour) { mutableStateOf(prefs.quietHoursStartHour) }
+        var endDraft by remember(prefs.quietHoursEndHour) { mutableStateOf(prefs.quietHoursEndHour) }
+        AlertDialog(
+            onDismissRequest = { showQuietHoursDialog = false },
+            title = { Text(stringResource(R.string.settings_quiet_hours_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HourStepperRow(
+                        label = stringResource(R.string.settings_quiet_hours_start),
+                        hour = startDraft,
+                        onHourChange = { startDraft = it },
+                        testTagPrefix = "quiet_start",
+                    )
+                    HourStepperRow(
+                        label = stringResource(R.string.settings_quiet_hours_end),
+                        hour = endDraft,
+                        onHourChange = { endDraft = it },
+                        testTagPrefix = "quiet_end",
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onQuietHoursChanged(startDraft, endDraft)
+                        showQuietHoursDialog = false
+                    },
+                    modifier = Modifier.testTag("quiet_hours_save_button"),
+                ) {
+                    Text(stringResource(R.string.save_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showQuietHoursDialog = false }) {
+                    Text(stringResource(R.string.cancel_action))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun HourStepperRow(
+    label: String,
+    hour: Int,
+    onHourChange: (Int) -> Unit,
+    testTagPrefix: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(
+                onClick = { onHourChange((hour + 23) % 24) },
+                modifier = Modifier.testTag("${testTagPrefix}_dec"),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Remove,
+                    contentDescription = "$label -1",
+                )
+            }
+            Text(
+                text = String.format("%02d:00", hour),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 6.dp),
+            )
+            IconButton(
+                onClick = { onHourChange((hour + 1) % 24) },
+                modifier = Modifier.testTag("${testTagPrefix}_inc"),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = "$label +1",
+                )
+            }
+        }
     }
 }
 

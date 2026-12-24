@@ -13,6 +13,8 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.model.OnboardingStep
 import com.example.model.ThemeMode
+import com.example.notifications.AppLifecycleTracker
+import com.example.notifications.NotificationHelper
 import com.example.ui.screens.MessagesApp
 import com.example.ui.theme.MessagesTheme
 import com.example.util.ProvideLocalizedAppContext
@@ -37,6 +39,7 @@ class MainActivity : ComponentActivity() {
         )
 
         handleSmsIntent(intent)
+        handleNotificationIntent(intent)
 
         setContent {
             val uiState by messagesViewModel.uiState.collectAsStateWithLifecycle()
@@ -84,9 +87,56 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        AppLifecycleTracker.setForeground(true)
+        NotificationHelper.recordAppOpened(this)
+    }
+
+    override fun onStop() {
+        AppLifecycleTracker.setForeground(false)
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleSmsIntent(intent)
+        handleNotificationIntent(intent)
+    }
+
+    private fun handleNotificationIntent(intent: Intent?) {
+        val action = intent?.getStringExtra(NotificationHelper.EXTRA_NOTIFICATION_ACTION) ?: return
+        val greetingText = intent.getStringExtra(NotificationHelper.EXTRA_GREETING_TEXT)
+        val notifId = intent.getStringExtra(NotificationHelper.EXTRA_NOTIFICATION_ID).orEmpty()
+        val category = intent.getStringExtra(NotificationHelper.EXTRA_NOTIFICATION_CATEGORY).orEmpty()
+        intent.removeExtra(NotificationHelper.EXTRA_NOTIFICATION_ACTION)
+        intent.removeExtra(NotificationHelper.EXTRA_GREETING_TEXT)
+        intent.removeExtra(NotificationHelper.EXTRA_NOTIFICATION_ID)
+        intent.removeExtra(NotificationHelper.EXTRA_NOTIFICATION_CATEGORY)
+
+        if (category.isNotBlank() || notifId.isNotBlank()) {
+            NotificationHelper.recordNotificationOpened(this, category, notifId)
+        }
+
+        if (action == NotificationHelper.ACTION_SHARE_GREETING && !greetingText.isNullOrBlank()) {
+            com.example.notifications.EngagementAnalytics.record(
+                context = this,
+                eventType = com.example.notifications.db.EngagementRepository.EVENT_SHARED,
+                category = category,
+                notificationId = notifId,
+            )
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, greetingText)
+            }
+            runCatching {
+                startActivity(Intent.createChooser(shareIntent, getString(R.string.share_greeting_chooser)))
+            }
+            return
+        }
+
+        messagesViewModel.handleNotificationAction(action, greetingText)
     }
 
     private fun handleSmsIntent(intent: Intent?) {

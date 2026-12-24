@@ -14,6 +14,10 @@
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
 
+    <!-- Optional notifications: Quick Access shortcuts & daily tips (no foreground service) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <uses-feature
         android:name="android.hardware.telephony"
         android:required="false" />
@@ -101,5 +105,27 @@
                 <data android:scheme="mmsto" />
             </intent-filter>
         </service>
+
+        <!-- Records manual swipe-dismissal of the optional Quick Access notification -->
+        <receiver
+            android:name=".notifications.QuickAccessDismissReceiver"
+            android:exported="false" />
+
+        <!-- Tracks ignored/dismissed engagement notifications for adaptive backoff -->
+        <receiver
+            android:name=".notifications.EngagementDismissReceiver"
+            android:exported="false" />
+
+        <!-- Restores enabled Quick Access shortcut (if not dismissed) & reschedules local-time tips -->
+        <receiver
+            android:name=".notifications.BootCompletedReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

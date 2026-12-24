@@ -315,4 +315,130 @@
     <string name="ai_unavailable_banner">Cloud Gemini is not configured in this build. Using on-device Gemini Nano (if available) or local offline Smart Tools.</string>
     <string name="ai_local_only_card_title">Local &amp; private by default</string>
     <string name="ai_local_only_card_body">Messages does not send SMS text, OTPs, or contacts to any cloud AI API. Quick replies and templates work completely offline.</string>
+
+    <!-- Menu screen redesign -->
+    <string name="remove_ads_banner_title">Remove ADS</string>
+    <string name="menu_get_now">Get Now</string>
+    <string name="menu_play_game">Play Game</string>
+    <string name="menu_try_now">Try Now</string>
+    <string name="menu_rate_us">Rate Us</string>
+    <string name="menu_more_app_ad">More App (AD)</string>
+    <string name="promo_destination_unconfigured">This destination is not configured in this build yet. No external page or purchase was opened.</string>
+
+    <!-- Theme Mode screen -->
+    <string name="theme_day_mode">Day Mode</string>
+    <string name="theme_night_mode">Night Mode</string>
+    <string name="theme_system_mode">System Mode</string>
+
+    <!-- Conversation screen redesign -->
+    <string name="chat_play_games">Play Games</string>
+    <string name="chat_security_verified_body">Messages stay on your device via Android SMS. Standard SMS is not end-to-end encrypted by carriers; avoid sharing sensitive PINs or passwords.</string>
+    <string name="short_code_cant_reply">Can\'t reply to this short code</string>
+    <string name="short_code_info_body">Alphanumeric sender IDs and automated short codes usually do not support direct SMS replies. You can still reply manually if your carrier supports it.</string>
+    <string name="learn_more_action">Learn More</string>
+    <string name="reply_anyway_action">Reply anyway</string>
+    <string name="link_open_unavailable">No app is available on this device to open this link or phone number.</string>
+
+    <!-- Quick Access notification -->
+    <string name="qa_channel_name">Quick Access Bar</string>
+    <string name="qa_channel_description">Optional shortcut bar for Inbox, New SMS, Archive, and AI Chat</string>
+    <string name="qa_notif_title">MessaFlow</string>
+    <string name="qa_notif_subtitle">Quick access shortcuts</string>
+    <string name="qa_action_inbox">Inbox</string>
+    <string name="qa_action_new_sms">New SMS</string>
+    <string name="qa_action_archive">Archive</string>
+    <string name="qa_action_ai_chat">AI Chat</string>
+
+    <!-- Scheduled Engagement notifications -->
+    <string name="engagement_channel_name">App Tips &amp; Reminders</string>
+    <string name="engagement_channel_description">Optional daily tip to organize messages and explore MessaFlow features</string>
+    <string name="engagement_title_1">Keep your inbox tidy</string>
+    <string name="engagement_body_1">Archive finished chats anytime without deleting a single message.</string>
+    <string name="engagement_title_2">Find any text fast</string>
+    <string name="engagement_body_2">Use Search Messages to jump straight to senders, codes, or keywords.</string>
+    <string name="engagement_title_3">Try offline AI Tools</string>
+    <string name="engagement_body_3">Open AI Chat to draft replies or summarize text privately on your device.</string>
+    <string name="engagement_title_4">Sort messages automatically</string>
+    <string name="engagement_body_4">Switch between Personal, Transactions, OTPs, and Offers in one tap.</string>
+    <string name="engagement_title_5">Protect your important texts</string>
+    <string name="engagement_body_5">Create a local backup file anytime in Backup &amp; Restore.</string>
+    <string name="engagement_title_6">Save messages for later</string>
+    <string name="engagement_body_6">Star important texts or conversations so you can find them right away.</string>
+    <string name="engagement_title_7">Plan a message ahead</string>
+    <string name="engagement_body_7">Draft reminders in Scheduled so nothing slips through the cracks.</string>
+    <string name="engagement_title_8">Switch your look anytime</string>
+    <string name="engagement_body_8">Choose Day Mode, Night Mode, or System Mode to match your screen.</string>
+    <string name="engagement_title_9">Reduce inbox clutter</string>
+    <string name="engagement_body_9">Long-press conversations to pin, archive, star, or mark as read together.</string>
+    <string name="engagement_title_10">Review your privacy controls</string>
+    <string name="engagement_body_10">Manage blocked senders, quiet hours, and ad preferences in Settings.</string>
+
+    <!-- Settings notification controls -->
+    <string name="settings_quick_access_title">Quick Access Notification</string>
+    <string name="settings_quick_access_subtitle">Shows Inbox, New SMS, Archive, and AI Chat shortcuts in the shade (no foreground service)</string>
+    <string name="settings_engagement_title">Daily Tips &amp; Reminders</string>
+    <string name="settings_engagement_subtitle">At most 1 helpful tip per day, paused during quiet hours</string>
+    <string name="settings_quiet_hours_title">Quiet Hours</string>
+    <string name="settings_quiet_hours_summary">%1$02d:00 – %2$02d:00</string>
+    <string name="settings_quiet_hours_start">Start hour</string>
+    <string name="settings_quiet_hours_end">End hour</string>
+    <string name="settings_notif_permission_needed">Notification permission is required to show shortcuts or reminders.</string>
+    <string name="settings_notif_incoming_note">Incoming SMS pop-up alerts are not implemented in this build; these toggles control only Quick Access shortcuts and optional daily tips.</string>
+    <string name="settings_quick_access_dismissed_note">Dismissed manually — toggle off and back on to show again.</string>
+
+    <!-- 365-Day Engagement Notification Channels & Actions -->
+    <string name="channel_morning_name">Good Morning Greetings</string>
+    <string name="channel_morning_desc">Daily positive morning wishes customized to your local time</string>
+    <string name="channel_night_name">Good Night Greetings</string>
+    <string name="channel_night_desc">Peaceful evening wishes customized to your local time</string>
+    <string name="channel_festival_name">Festivals &amp; Special Occasions</string>
+    <string name="channel_festival_desc">Festival, relationship day, birthday, and anniversary wishes</string>
+    <string name="notif_action_send_wish">Send Wish</string>
+    <string name="notif_action_share_greeting">Share Greeting</string>
+    <string name="notif_action_open_messages">Open Messages</string>
+
+    <!-- Notification Settings Screen -->
+    <string name="notif_settings_title">Notification Settings</string>
+    <string name="notif_settings_subtitle">Customize greetings, times, festivals, and quiet hours</string>
+    <string name="notif_settings_disable_all">Disable All Engagement Notifications</string>
+    <string name="notif_settings_disable_all_sub">Immediately pauses Morning, Night, Festival, and Feature alerts</string>
+    <string name="notif_section_greetings">Daily Greetings &amp; Reminders</string>
+    <string name="notif_morning_title">Good Morning Notifications</string>
+    <string name="notif_morning_sub">366 unique daily wishes (includes Feb 29 leap day)</string>
+    <string name="notif_morning_time">Morning Notification Time</string>
+    <string name="notif_night_title">Good Night Notifications</string>
+    <string name="notif_night_sub">366 unique evening wishes (includes Feb 29 leap day)</string>
+    <string name="notif_night_time">Night Notification Time</string>
+    <string name="notif_festival_title">Festival &amp; Special Day Notifications</string>
+    <string name="notif_festival_sub">Replaces the regular morning greeting on special dates</string>
+    <string name="notif_feature_title">Feature Engagement Notifications</string>
+    <string name="notif_feature_sub">Helpful tips when inactive, kept within max 2 alerts/day</string>
+    <string name="notif_section_language_region">Language &amp; Regional Occasions</string>
+    <string name="notif_language_title">Notification Language</string>
+    <string name="notif_lang_system">Follow App Language</string>
+    <string name="notif_lang_en">English</string>
+    <string name="notif_lang_hi">हिन्दी (Hindi)</string>
+    <string name="notif_lang_gu">ગુજરાતી (Gujarati)</string>
+    <string name="notif_region_indian">Indian Festivals</string>
+    <string name="notif_region_indian_sub">Diwali, Holi, Eid, Navratri, Makar Sankranti &amp; more</string>
+    <string name="notif_region_intl">International &amp; Relationship Days</string>
+    <string name="notif_region_intl_sub">New Year, Valentine Week, Mother\'s, Father\'s &amp; Friendship Day</string>
+    <string name="notif_region_personal">Birthdays &amp; Anniversaries</string>
+    <string name="notif_region_personal_sub">Dates you voluntarily add below</string>
+    <string name="notif_section_personal">Personal Occasions</string>
+    <string name="notif_add_occasion">Add Occasion</string>
+    <string name="notif_no_occasions">No personal dates added yet. Add a birthday, anniversary, or special day.</string>
+    <string name="notif_occasion_name_label">Person or Occasion Name</string>
+    <string name="notif_occasion_note_label">Custom message (optional)</string>
+    <string name="notif_type_birthday">Birthday</string>
+    <string name="notif_type_anniversary">Anniversary</string>
+    <string name="notif_type_custom">Custom</string>
+    <string name="notif_pick_date">Pick Month &amp; Day</string>
+    <string name="notif_section_stats">Local Engagement Summary</string>
+    <string name="notif_stats_privacy_note">Anonymized counters stored locally on this device only. Private SMS content, OTPs, and recipients are never analyzed or uploaded.</string>
+    <string name="notif_preview_morning">Preview Morning Greeting</string>
+    <string name="notif_preview_night">Preview Night Greeting</string>
+    <string name="notif_preview_sent">Preview notification posted.</string>
+    <string name="notif_disabled_all_notice">All engagement notifications turned off.</string>
+    <string name="share_greeting_chooser">Share greeting</string>
 </resources>

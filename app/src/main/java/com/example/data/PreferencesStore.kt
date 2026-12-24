@@ -42,6 +42,22 @@ class PreferencesStore(context: Context) {
             swipeLeftAction = swipeLeft,
             swipeRightAction = swipeRight,
             signatureText = prefs.getString(KEY_SIGNATURE_TEXT, "").orEmpty(),
+            quickAccessNotificationEnabled = prefs.getBoolean(KEY_QUICK_ACCESS_NOTIF, false),
+            engagementNotificationsEnabled = prefs.getBoolean(KEY_ENGAGEMENT_NOTIF, false),
+            morningNotificationsEnabled = prefs.getBoolean(KEY_MORNING_NOTIF, false),
+            nightNotificationsEnabled = prefs.getBoolean(KEY_NIGHT_NOTIF, false),
+            festivalNotificationsEnabled = prefs.getBoolean(KEY_FESTIVAL_NOTIF, false),
+            featureNotificationsEnabled = prefs.getBoolean(KEY_FEATURE_NOTIF, prefs.getBoolean(KEY_ENGAGEMENT_NOTIF, false)),
+            morningHour = prefs.getInt(KEY_MORNING_HOUR, 8).coerceIn(0, 23),
+            morningMinute = prefs.getInt(KEY_MORNING_MIN, 0).coerceIn(0, 59),
+            nightHour = prefs.getInt(KEY_NIGHT_HOUR, 21).coerceIn(0, 23),
+            nightMinute = prefs.getInt(KEY_NIGHT_MIN, 0).coerceIn(0, 59),
+            notificationLanguage = prefs.getString(KEY_NOTIF_LANG, "system").orEmpty().ifBlank { "system" },
+            includeIndianFestivals = prefs.getBoolean(KEY_INCLUDE_INDIAN, true),
+            includeInternationalDays = prefs.getBoolean(KEY_INCLUDE_INTL, true),
+            includePersonalOccasions = prefs.getBoolean(KEY_INCLUDE_PERSONAL, true),
+            quietHoursStartHour = prefs.getInt(KEY_QUIET_START_HOUR, 22).coerceIn(0, 23),
+            quietHoursEndHour = prefs.getInt(KEY_QUIET_END_HOUR, 8).coerceIn(0, 23),
         )
     }
 
@@ -62,6 +78,22 @@ class PreferencesStore(context: Context) {
             .putString(KEY_SWIPE_LEFT, state.swipeLeftAction.name)
             .putString(KEY_SWIPE_RIGHT, state.swipeRightAction.name)
             .putString(KEY_SIGNATURE_TEXT, state.signatureText)
+            .putBoolean(KEY_QUICK_ACCESS_NOTIF, state.quickAccessNotificationEnabled)
+            .putBoolean(KEY_ENGAGEMENT_NOTIF, state.engagementNotificationsEnabled)
+            .putBoolean(KEY_MORNING_NOTIF, state.morningNotificationsEnabled)
+            .putBoolean(KEY_NIGHT_NOTIF, state.nightNotificationsEnabled)
+            .putBoolean(KEY_FESTIVAL_NOTIF, state.festivalNotificationsEnabled)
+            .putBoolean(KEY_FEATURE_NOTIF, state.featureNotificationsEnabled)
+            .putInt(KEY_MORNING_HOUR, state.morningHour.coerceIn(0, 23))
+            .putInt(KEY_MORNING_MIN, state.morningMinute.coerceIn(0, 59))
+            .putInt(KEY_NIGHT_HOUR, state.nightHour.coerceIn(0, 23))
+            .putInt(KEY_NIGHT_MIN, state.nightMinute.coerceIn(0, 59))
+            .putString(KEY_NOTIF_LANG, state.notificationLanguage)
+            .putBoolean(KEY_INCLUDE_INDIAN, state.includeIndianFestivals)
+            .putBoolean(KEY_INCLUDE_INTL, state.includeInternationalDays)
+            .putBoolean(KEY_INCLUDE_PERSONAL, state.includePersonalOccasions)
+            .putInt(KEY_QUIET_START_HOUR, state.quietHoursStartHour.coerceIn(0, 23))
+            .putInt(KEY_QUIET_END_HOUR, state.quietHoursEndHour.coerceIn(0, 23))
             .apply()
     }
 
@@ -242,6 +274,22 @@ class PreferencesStore(context: Context) {
                 put("swipeLeftAction", prefsState.swipeLeftAction.name)
                 put("swipeRightAction", prefsState.swipeRightAction.name)
                 put("signatureText", prefsState.signatureText)
+                put("quickAccessNotificationEnabled", prefsState.quickAccessNotificationEnabled)
+                put("engagementNotificationsEnabled", prefsState.engagementNotificationsEnabled)
+                put("morningNotificationsEnabled", prefsState.morningNotificationsEnabled)
+                put("nightNotificationsEnabled", prefsState.nightNotificationsEnabled)
+                put("festivalNotificationsEnabled", prefsState.festivalNotificationsEnabled)
+                put("featureNotificationsEnabled", prefsState.featureNotificationsEnabled)
+                put("morningHour", prefsState.morningHour)
+                put("morningMinute", prefsState.morningMinute)
+                put("nightHour", prefsState.nightHour)
+                put("nightMinute", prefsState.nightMinute)
+                put("notificationLanguage", prefsState.notificationLanguage)
+                put("includeIndianFestivals", prefsState.includeIndianFestivals)
+                put("includeInternationalDays", prefsState.includeInternationalDays)
+                put("includePersonalOccasions", prefsState.includePersonalOccasions)
+                put("quietHoursStartHour", prefsState.quietHoursStartHour)
+                put("quietHoursEndHour", prefsState.quietHoursEndHour)
             })
             put("pinnedThreadIds", JSONArray(loadPinnedThreadIds().toList()))
             put("archivedThreadIds", JSONArray(loadArchivedThreadIds().toList()))
@@ -298,6 +346,22 @@ class PreferencesStore(context: Context) {
                 val swipeLeft = SwipeAction.entries.firstOrNull { it.name == p.optString("swipeLeftAction") } ?: cur.swipeLeftAction
                 val swipeRight = SwipeAction.entries.firstOrNull { it.name == p.optString("swipeRightAction") } ?: cur.swipeRightAction
                 val sig = if (p.has("signatureText")) p.optString("signatureText", "") else cur.signatureText
+                val quickAccess = p.optBoolean("quickAccessNotificationEnabled", cur.quickAccessNotificationEnabled)
+                val engagement = p.optBoolean("engagementNotificationsEnabled", cur.engagementNotificationsEnabled)
+                val morning = p.optBoolean("morningNotificationsEnabled", cur.morningNotificationsEnabled)
+                val night = p.optBoolean("nightNotificationsEnabled", cur.nightNotificationsEnabled)
+                val festival = p.optBoolean("festivalNotificationsEnabled", cur.festivalNotificationsEnabled)
+                val feature = p.optBoolean("featureNotificationsEnabled", cur.featureNotificationsEnabled)
+                val mHour = p.optInt("morningHour", cur.morningHour).coerceIn(0, 23)
+                val mMin = p.optInt("morningMinute", cur.morningMinute).coerceIn(0, 59)
+                val nHour = p.optInt("nightHour", cur.nightHour).coerceIn(0, 23)
+                val nMin = p.optInt("nightMinute", cur.nightMinute).coerceIn(0, 59)
+                val nLang = p.optString("notificationLanguage", cur.notificationLanguage).ifBlank { "system" }
+                val incIn = p.optBoolean("includeIndianFestivals", cur.includeIndianFestivals)
+                val incIntl = p.optBoolean("includeInternationalDays", cur.includeInternationalDays)
+                val incPersonal = p.optBoolean("includePersonalOccasions", cur.includePersonalOccasions)
+                val quietStart = p.optInt("quietHoursStartHour", cur.quietHoursStartHour).coerceIn(0, 23)
+                val quietEnd = p.optInt("quietHoursEndHour", cur.quietHoursEndHour).coerceIn(0, 23)
                 save(
                     cur.copy(
                         themeMode = theme,
@@ -309,6 +373,22 @@ class PreferencesStore(context: Context) {
                         swipeLeftAction = swipeLeft,
                         swipeRightAction = swipeRight,
                         signatureText = sig,
+                        quickAccessNotificationEnabled = quickAccess,
+                        engagementNotificationsEnabled = engagement,
+                        morningNotificationsEnabled = morning,
+                        nightNotificationsEnabled = night,
+                        festivalNotificationsEnabled = festival,
+                        featureNotificationsEnabled = feature,
+                        morningHour = mHour,
+                        morningMinute = mMin,
+                        nightHour = nHour,
+                        nightMinute = nMin,
+                        notificationLanguage = nLang,
+                        includeIndianFestivals = incIn,
+                        includeInternationalDays = incIntl,
+                        includePersonalOccasions = incPersonal,
+                        quietHoursStartHour = quietStart,
+                        quietHoursEndHour = quietEnd,
                     )
                 )
             }
@@ -436,5 +516,21 @@ class PreferencesStore(context: Context) {
         private const val KEY_SWIPE_RIGHT = "swipe_right_action"
         private const val KEY_SIGNATURE_TEXT = "signature_text"
         private const val KEY_SCHEDULED_SMS = "scheduled_sms_items"
+        private const val KEY_QUICK_ACCESS_NOTIF = "quick_access_notif_enabled"
+        private const val KEY_ENGAGEMENT_NOTIF = "engagement_notif_enabled"
+        private const val KEY_MORNING_NOTIF = "morning_notif_enabled"
+        private const val KEY_NIGHT_NOTIF = "night_notif_enabled"
+        private const val KEY_FESTIVAL_NOTIF = "festival_notif_enabled"
+        private const val KEY_FEATURE_NOTIF = "feature_notif_enabled"
+        private const val KEY_MORNING_HOUR = "morning_notif_hour"
+        private const val KEY_MORNING_MIN = "morning_notif_minute"
+        private const val KEY_NIGHT_HOUR = "night_notif_hour"
+        private const val KEY_NIGHT_MIN = "night_notif_minute"
+        private const val KEY_NOTIF_LANG = "notif_language"
+        private const val KEY_INCLUDE_INDIAN = "notif_include_indian"
+        private const val KEY_INCLUDE_INTL = "notif_include_intl"
+        private const val KEY_INCLUDE_PERSONAL = "notif_include_personal"
+        private const val KEY_QUIET_START_HOUR = "quiet_hours_start_hour"
+        private const val KEY_QUIET_END_HOUR = "quiet_hours_end_hour"
     }
 }

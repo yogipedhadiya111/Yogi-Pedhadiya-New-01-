@@ -162,6 +162,8 @@ enum class OnboardingStep {
 
 sealed interface AppScreen {
     data object Home : AppScreen
+    data object Menu : AppScreen
+    data object ThemeMode : AppScreen
     data class ConversationDetail(val conversationId: String) : AppScreen
     data object Archived : AppScreen
     data object Scheduled : AppScreen
@@ -170,6 +172,7 @@ sealed interface AppScreen {
     data object BlockedNumbers : AppScreen
     data object BackupRestore : AppScreen
     data object Settings : AppScreen
+    data object NotificationSettings : AppScreen
     data object LanguageSettings : AppScreen
 }
 
@@ -196,6 +199,22 @@ data class AppPreferencesState(
     val swipeLeftAction: SwipeAction = SwipeAction.ARCHIVE,
     val swipeRightAction: SwipeAction = SwipeAction.PIN,
     val signatureText: String = "",
+    val quickAccessNotificationEnabled: Boolean = false,
+    val engagementNotificationsEnabled: Boolean = false,
+    val morningNotificationsEnabled: Boolean = false,
+    val nightNotificationsEnabled: Boolean = false,
+    val festivalNotificationsEnabled: Boolean = false,
+    val featureNotificationsEnabled: Boolean = false,
+    val morningHour: Int = 8,
+    val morningMinute: Int = 0,
+    val nightHour: Int = 21,
+    val nightMinute: Int = 0,
+    val notificationLanguage: String = "system",
+    val includeIndianFestivals: Boolean = true,
+    val includeInternationalDays: Boolean = true,
+    val includePersonalOccasions: Boolean = true,
+    val quietHoursStartHour: Int = 22,
+    val quietHoursEndHour: Int = 8,
 )
 
 data class InboxUiState(
@@ -214,5 +233,6 @@ data class InboxUiState(
     val preferences: AppPreferencesState = AppPreferencesState(),
     val showNewMessageDialog: Boolean = false,
     val pendingRecipientNumber: String? = null,
+    val pendingMessageBody: String? = null,
     val screen: AppScreen = AppScreen.Home,
 )

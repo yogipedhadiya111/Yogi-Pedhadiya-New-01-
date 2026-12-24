@@ -20,14 +20,22 @@ import com.example.model.ScheduledSms
 import com.example.model.SmsLoadState
 import com.example.model.SwipeAction
 import com.example.model.ThemeMode
+import com.example.notifications.EngagementAnalytics
+import com.example.notifications.EngagementScheduler
+import com.example.notifications.NotificationHelper
+import com.example.notifications.db.EngagementRepository
+import com.example.notifications.db.EngagementStats
+import com.example.notifications.db.PersonalOccasionEntity
 import com.example.sms.DefaultSmsHelper
 import com.example.sms.RealSmsReadResult
 import com.example.sms.SmsClassifier
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Date
@@ -36,6 +44,7 @@ import java.util.UUID
 class MessagesViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefsStore = PreferencesStore(application)
+    private val engagementRepo = EngagementRepository(application)
     private val _uiState = MutableStateFlow(
         InboxUiState(
             conversations = emptyList(),
@@ -49,6 +58,29 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
         )
     )
     val uiState: StateFlow<InboxUiState> = _uiState.asStateFlow()
+
+    val personalOccasions: StateFlow<List<PersonalOccasionEntity>> =
+        engagementRepo.personalOccasions.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList(),
+        )
+
+    val engagementStats: StateFlow<EngagementStats> =
+        engagementRepo.statsFlow.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = EngagementStats(),
+        )
+
+    private var pendingNotificationAction: String? = null
+    private var pendingGreetingText: String? = null
+
+    init {
+        viewModelScope.launch {
+            runCatching { engagementRepo.ensureSeeded() }
+        }
+    }
 
     fun finishSplash() {
         val ctx = getApplication<Application>()
@@ -72,6 +104,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
         }
         if (nextStep == OnboardingStep.DONE) {
             loadRealSms()
+            consumePendingNotificationAction()
         }
     }
 
@@ -130,6 +163,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
 
         if (isDefault && hasRead && _uiState.value.onboardingStep == OnboardingStep.DONE) {
             loadRealSms()
+            consumePendingNotificationAction()
         }
     }
 
@@ -137,6 +171,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
         updatePrefs { it.copy(onboardingCompleted = true) }
         _uiState.update { it.copy(onboardingStep = OnboardingStep.DONE, screen = AppScreen.Home) }
         loadRealSms()
+        consumePendingNotificationAction()
     }
 
     fun loadRealSms() {
@@ -310,8 +345,95 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
         _uiState.update { it.copy(screen = AppScreen.BackupRestore) }
     }
 
+    fun openMenu() {
+        _uiState.update { it.copy(screen = AppScreen.Menu) }
+    }
+
+    fun openThemeMode() {
+        _uiState.update { it.copy(screen = AppScreen.ThemeMode) }
+    }
+
+    fun openNotificationSettings() {
+        _uiState.update { it.copy(screen = AppScreen.NotificationSettings) }
+    }
+
     fun navigateHome() {
         _uiState.update { it.copy(screen = AppScreen.Home) }
+    }
+
+    fun handleNotificationAction(action: String?, greetingText: String? = null) {
+        if (action.isNullOrBlank()) return
+        if (_uiState.value.onboardingStep != OnboardingStep.DONE) {
+            pendingNotificationAction = action
+            pendingGreetingText = greetingText
+            return
+        }
+        applyNotificationAction(action, greetingText)
+    }
+
+    private fun consumePendingNotificationAction() {
+        val action = pendingNotificationAction ?: return
+        val greeting = pendingGreetingText
+        pendingNotificationAction = null
+        pendingGreetingText = null
+        applyNotificationAction(action, greeting)
+    }
+
+    private fun applyNotificationAction(action: String, greetingText: String?) {
+        val ctx = getApplication<Application>()
+        when (action) {
+            NotificationHelper.ACTION_OPEN_INBOX -> {
+                _uiState.update {
+                    it.copy(
+                        selectedTab = AppTab.INBOX,
+                        screen = AppScreen.Home,
+                    )
+                }
+            }
+            NotificationHelper.ACTION_NEW_SMS -> {
+                _uiState.update {
+                    it.copy(
+                        selectedTab = AppTab.INBOX,
+                        screen = AppScreen.Home,
+                        showNewMessageDialog = true,
+                        pendingMessageBody = null,
+                    )
+                }
+            }
+            NotificationHelper.ACTION_SEND_WISH -> {
+                EngagementAnalytics.record(
+                    context = ctx,
+                    eventType = EngagementRepository.EVENT_COMPOSER_OPENED,
+                    category = "GREETING",
+                )
+                _uiState.update {
+                    it.copy(
+                        selectedTab = AppTab.INBOX,
+                        screen = AppScreen.Home,
+                        showNewMessageDialog = true,
+                        pendingRecipientNumber = null,
+                        pendingMessageBody = greetingText,
+                    )
+                }
+            }
+            NotificationHelper.ACTION_OPEN_ARCHIVE -> openArchived()
+            NotificationHelper.ACTION_OPEN_AI_CHAT -> selectTab(AppTab.AI_CHAT)
+            NotificationHelper.ACTION_OPEN_SEARCH -> {
+                _uiState.update {
+                    it.copy(
+                        selectedTab = AppTab.INBOX,
+                        selectedCategory = MessageCategory.ALL,
+                        screen = AppScreen.Home,
+                    )
+                }
+            }
+            NotificationHelper.ACTION_OPEN_BACKUP -> openBackupRestore()
+            NotificationHelper.ACTION_OPEN_STARRED -> openStarred()
+            NotificationHelper.ACTION_OPEN_SCHEDULED -> openScheduled()
+            NotificationHelper.ACTION_OPEN_THEME -> openThemeMode()
+            NotificationHelper.ACTION_OPEN_SETTINGS -> openSettings()
+            NotificationHelper.ACTION_OPEN_NOTIF_SETTINGS -> openNotificationSettings()
+        }
     }
 
     fun setConversationPinned(conversationId: String, pinned: Boolean) {
@@ -565,7 +687,11 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
 
     fun dismissNewMessageDialog() {
         _uiState.update {
-            it.copy(showNewMessageDialog = false, pendingRecipientNumber = null)
+            it.copy(
+                showNewMessageDialog = false,
+                pendingRecipientNumber = null,
+                pendingMessageBody = null,
+            )
         }
     }
 
@@ -776,6 +902,115 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
     fun updateLanguage(language: AppLanguage) = updatePrefs { it.copy(language = language) }
 
     fun setNotificationsEnabled(enabled: Boolean) = updatePrefs { it.copy(notificationsEnabled = enabled) }
+
+    fun setQuickAccessNotificationEnabled(enabled: Boolean) {
+        val ctx = getApplication<Application>()
+        updatePrefs { it.copy(quickAccessNotificationEnabled = enabled) }
+        NotificationHelper.showOrCancelQuickAccess(
+            context = ctx,
+            enabled = enabled,
+            userToggledOn = enabled,
+        )
+    }
+
+    fun setEngagementNotificationsEnabled(enabled: Boolean) {
+        val ctx = getApplication<Application>()
+        updatePrefs { it.copy(engagementNotificationsEnabled = enabled, featureNotificationsEnabled = enabled) }
+        EngagementScheduler.syncFromPreferences(ctx, _uiState.value.preferences)
+        EngagementAnalytics.record(ctx, EngagementRepository.EVENT_PREF_CHANGED, "FEATURE")
+    }
+
+    fun setMorningNotificationsEnabled(enabled: Boolean) = updateEngagementPref("MORNING") {
+        it.copy(morningNotificationsEnabled = enabled)
+    }
+
+    fun setNightNotificationsEnabled(enabled: Boolean) = updateEngagementPref("NIGHT") {
+        it.copy(nightNotificationsEnabled = enabled)
+    }
+
+    fun setFestivalNotificationsEnabled(enabled: Boolean) = updateEngagementPref("FESTIVAL") {
+        it.copy(festivalNotificationsEnabled = enabled)
+    }
+
+    fun setFeatureNotificationsEnabled(enabled: Boolean) = updateEngagementPref("FEATURE") {
+        it.copy(featureNotificationsEnabled = enabled, engagementNotificationsEnabled = enabled)
+    }
+
+    fun setMorningTime(hour: Int, minute: Int) = updateEngagementPref("MORNING_TIME") {
+        it.copy(morningHour = hour.coerceIn(0, 23), morningMinute = minute.coerceIn(0, 59))
+    }
+
+    fun setNightTime(hour: Int, minute: Int) = updateEngagementPref("NIGHT_TIME") {
+        it.copy(nightHour = hour.coerceIn(0, 23), nightMinute = minute.coerceIn(0, 59))
+    }
+
+    fun setNotificationLanguage(langCode: String) = updateEngagementPref("LANGUAGE") {
+        it.copy(notificationLanguage = langCode)
+    }
+
+    fun setRegionalFestivalPrefs(indian: Boolean, intl: Boolean, personal: Boolean) =
+        updateEngagementPref("REGION") {
+            it.copy(
+                includeIndianFestivals = indian,
+                includeInternationalDays = intl,
+                includePersonalOccasions = personal,
+            )
+        }
+
+    fun disableAllEngagementNotifications() {
+        val ctx = getApplication<Application>()
+        updatePrefs {
+            it.copy(
+                engagementNotificationsEnabled = false,
+                morningNotificationsEnabled = false,
+                nightNotificationsEnabled = false,
+                festivalNotificationsEnabled = false,
+                featureNotificationsEnabled = false,
+            )
+        }
+        EngagementScheduler.cancelAll(ctx)
+        EngagementAnalytics.record(ctx, EngagementRepository.EVENT_PREF_CHANGED, "DISABLE_ALL")
+    }
+
+    fun addPersonalOccasion(
+        title: String,
+        personName: String,
+        month: Int,
+        day: Int,
+        type: String,
+        note: String,
+    ) {
+        viewModelScope.launch {
+            engagementRepo.addPersonalOccasion(title, personName, month, day, type, note)
+        }
+    }
+
+    fun deletePersonalOccasion(id: Int) {
+        viewModelScope.launch {
+            engagementRepo.deletePersonalOccasion(id)
+        }
+    }
+
+    private fun updateEngagementPref(
+        category: String,
+        transform: (AppPreferencesState) -> AppPreferencesState,
+    ) {
+        val ctx = getApplication<Application>()
+        updatePrefs(transform)
+        EngagementScheduler.syncFromPreferences(ctx, _uiState.value.preferences)
+        EngagementAnalytics.record(ctx, EngagementRepository.EVENT_PREF_CHANGED, category)
+    }
+
+    fun setQuietHours(startHour: Int, endHour: Int) {
+        val ctx = getApplication<Application>()
+        updatePrefs {
+            it.copy(
+                quietHoursStartHour = startHour.coerceIn(0, 23),
+                quietHoursEndHour = endHour.coerceIn(0, 23),
+            )
+        }
+        EngagementAnalytics.record(ctx, EngagementRepository.EVENT_PREF_CHANGED, "QUIET_HOURS")
+    }
 
     fun setShowAdPlaceholder(show: Boolean) = updatePrefs { it.copy(showAdPlaceholder = show) }
 

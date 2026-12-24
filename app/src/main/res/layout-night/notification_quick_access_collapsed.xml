@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="#1C1D21"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="12dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="8dp">
+
+    <ImageView
+        android:id="@+id/qa_app_logo"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:contentDescription="@string/qa_notif_title"
+        android:scaleType="centerCrop"
+        android:src="@drawable/ic_messaflow_logo" />
+
+    <TextView
+        android:id="@+id/qa_title"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="@string/qa_notif_title"
+        android:textColor="#F3F4F6"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+
+    <ImageView
+        android:id="@+id/btn_qa_inbox"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:background="@drawable/bg_quick_access_icon"
+        android:contentDescription="@string/qa_action_inbox"
+        android:padding="8dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_qa_inbox" />
+
+    <ImageView
+        android:id="@+id/btn_qa_new_sms"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/bg_quick_access_icon"
+        android:contentDescription="@string/qa_action_new_sms"
+        android:padding="8dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_qa_new_sms" />
+
+    <ImageView
+        android:id="@+id/btn_qa_archive"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/bg_quick_access_icon"
+        android:contentDescription="@string/qa_action_archive"
+        android:padding="8dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_qa_archive" />
+
+    <ImageView
+        android:id="@+id/btn_qa_ai"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/bg_quick_access_icon"
+        android:contentDescription="@string/qa_action_ai_chat"
+        android:padding="8dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_qa_ai" />
+</LinearLayout>

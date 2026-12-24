@@ -27,15 +27,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChatBubble
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -70,10 +67,8 @@ import com.example.sms.DefaultSmsHelper
 import com.example.ui.components.FloatingBottomNavBar
 import com.example.ui.components.HelpAndFeedbackDialog
 import com.example.ui.components.MarkAllReadConfirmDialog
-import com.example.ui.components.MessagesNavigationDrawerSheet
 import com.example.ui.components.RemoveAdsInfoDialog
 import com.example.ui.components.SideNavigationRail
-import com.example.ui.components.ThemeModePickerDialog
 import com.example.viewmodel.AiChatViewModel
 import com.example.viewmodel.MessagesViewModel
 import kotlinx.coroutines.launch
@@ -85,6 +80,8 @@ fun MessagesApp(
 ) {
     val uiState by messagesViewModel.uiState.collectAsStateWithLifecycle()
     val aiUiState by aiChatViewModel.uiState.collectAsStateWithLifecycle()
+    val personalOccasions by messagesViewModel.personalOccasions.collectAsStateWithLifecycle()
+    val engagementStats by messagesViewModel.engagementStats.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(uiState.onboardingStep) {
@@ -94,9 +91,7 @@ fun MessagesApp(
     }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
 
-    var showThemeDialog by remember { mutableStateOf(false) }
     var showMarkAllReadDialog by remember { mutableStateOf(false) }
     var showRemoveAdsDialog by remember { mutableStateOf(false) }
     var showHelpFeedbackDialog by remember { mutableStateOf(false) }
@@ -278,7 +273,6 @@ fun MessagesApp(
     @OptIn(ExperimentalLayoutApi::class)
     val imeVisible = WindowInsets.isImeVisible
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isCompactWidth = maxWidth < 600.dp
         val isExpanded = maxWidth >= 840.dp
         val canShowHomeBottomBanner = !isExpanded &&
             !isInboxSelectionMode &&
@@ -331,102 +325,26 @@ fun MessagesApp(
                 }
 
                 OnboardingStep.DONE -> {
-                    ModalNavigationDrawer(
-                        drawerState = drawerState,
-                        gesturesEnabled = uiState.screen is AppScreen.Home && !isInboxSelectionMode,
-                        drawerContent = {
-                            MessagesNavigationDrawerSheet(
-                                currentScreen = uiState.screen,
-                                archivedCount = archivedCount,
-                                scheduledCount = uiState.scheduledMessages.size,
-                                starredCount = starredCount,
-                                unreadCount = totalUnreadCount,
-                                blockedCount = uiState.blockedNumbers.size,
-                                isCompactWidth = isCompactWidth,
-                                onSelectMessages = {
-                                    scope.launch { drawerState.close() }
-                                    messagesViewModel.selectTab(AppTab.INBOX)
-                                    messagesViewModel.navigateHome()
-                                },
-                                onSelectArchived = {
-                                    scope.launch { drawerState.close() }
-                                    messagesViewModel.openArchived()
-                                },
-                                onSelectScheduled = {
-                                    scope.launch { drawerState.close() }
-                                    messagesViewModel.openScheduled()
-                                },
-                                onSelectStarred = {
-                                    scope.launch { drawerState.close() }
-                                    messagesViewModel.openStarred()
-                                },
-                                onSelectMarkAllRead = {
-                                    scope.launch { drawerState.close() }
-                                    if (totalUnreadCount == 0) {
-                                        showToastMessage(noUnreadText)
-                                    } else {
-                                        showMarkAllReadDialog = true
-                                    }
-                                },
-                                onSelectBlockAndSpam = {
-                                    scope.launch { drawerState.close() }
-                                    messagesViewModel.openBlockAndSpam()
-                                },
-                                onSelectBlockedNumbers = {
-                                    scope.launch { drawerState.close() }
-                                    messagesViewModel.openBlockedNumbers()
-                                },
-                                onSelectThemeMode = {
-                                    scope.launch { drawerState.close() }
-                                    showThemeDialog = true
-                                },
-                                onSelectAppLanguage = {
-                                    scope.launch { drawerState.close() }
-                                    messagesViewModel.openLanguageSettings()
-                                },
-                                onSelectBackupRestore = {
-                                    scope.launch { drawerState.close() }
-                                    messagesViewModel.openBackupRestore()
-                                },
-                                onSelectSettings = {
-                                    scope.launch { drawerState.close() }
-                                    messagesViewModel.openSettings()
-                                },
-                                onSelectRemoveAdsInfo = {
-                                    scope.launch { drawerState.close() }
-                                    showRemoveAdsDialog = true
-                                },
-                                onSelectHelpFeedback = {
-                                    scope.launch { drawerState.close() }
-                                    showHelpFeedbackDialog = true
-                                },
-                                onSelectRateApp = {
-                                    scope.launch { drawerState.close() }
-                                    openNeutralRateApp()
-                                },
-                            )
-                        },
-                    ) {
-                        Crossfade(
-                            targetState = uiState.screen,
-                            label = "screen_transition",
-                        ) { screen ->
-                            when (screen) {
-                                is AppScreen.Home -> {
-                                    Column(modifier = Modifier.fillMaxSize()) {
-                                        Row(modifier = Modifier.weight(1f)) {
-                                            if (isExpanded) {
-                                                SideNavigationRail(
-                                                    selectedTab = uiState.selectedTab,
-                                                    onTabSelected = messagesViewModel::selectTab,
-                                                )
-                                            }
+                    Crossfade(
+                        targetState = uiState.screen,
+                        label = "screen_transition",
+                    ) { screen ->
+                        when (screen) {
+                            is AppScreen.Home -> {
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    Row(modifier = Modifier.weight(1f)) {
+                                        if (isExpanded) {
+                                            SideNavigationRail(
+                                                selectedTab = uiState.selectedTab,
+                                                onTabSelected = messagesViewModel::selectTab,
+                                            )
+                                        }
 
-                                            Box(modifier = Modifier.weight(1f)) {
-                                                when (uiState.selectedTab) {
-                                                    AppTab.INBOX -> InboxScreen(
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            when (uiState.selectedTab) {
+                                                AppTab.INBOX -> InboxScreen(
                                                     uiState = uiState,
-                                                    onOpenMenu = { scope.launch { drawerState.open() } },
+                                                    onOpenMenu = messagesViewModel::openMenu,
                                                     onOpenSettings = messagesViewModel::openSettings,
                                                     onSearchQueryChange = messagesViewModel::updateSearchQuery,
                                                     onCategorySelected = messagesViewModel::selectCategory,
@@ -633,6 +551,7 @@ fun MessagesApp(
                                                 messagesViewModel.setMessageStarred(conv.id, msgId, starred)
                                             },
                                             onDeleteConversation = { handleDeleteConversation(conv.id) },
+                                            onOpenAiChat = { messagesViewModel.selectTab(AppTab.AI_CHAT) },
                                             onShowMessage = ::showToastMessage,
                                         )
                                     } else {
@@ -736,15 +655,62 @@ fun MessagesApp(
                                     )
                                 }
 
+                                is AppScreen.Menu -> {
+                                    MenuScreen(
+                                        archivedCount = archivedCount,
+                                        scheduledCount = uiState.scheduledMessages.size,
+                                        starredCount = starredCount,
+                                        unreadCount = totalUnreadCount,
+                                        blockedCount = uiState.blockedNumbers.size,
+                                        onBack = messagesViewModel::navigateHome,
+                                        onSelectMessages = {
+                                            messagesViewModel.selectTab(AppTab.INBOX)
+                                            messagesViewModel.navigateHome()
+                                        },
+                                        onSelectArchived = messagesViewModel::openArchived,
+                                        onSelectScheduled = messagesViewModel::openScheduled,
+                                        onSelectStarred = messagesViewModel::openStarred,
+                                        onSelectMarkAllRead = {
+                                            if (totalUnreadCount == 0) {
+                                                showToastMessage(noUnreadText)
+                                            } else {
+                                                showMarkAllReadDialog = true
+                                            }
+                                        },
+                                        onSelectBlockAndSpam = messagesViewModel::openBlockAndSpam,
+                                        onSelectBlockedNumbers = messagesViewModel::openBlockedNumbers,
+                                        onSelectThemeMode = messagesViewModel::openThemeMode,
+                                        onSelectAppLanguage = messagesViewModel::openLanguageSettings,
+                                        onSelectBackupRestore = messagesViewModel::openBackupRestore,
+                                        onSelectSettings = messagesViewModel::openSettings,
+                                        onSelectRemoveAds = { showRemoveAdsDialog = true },
+                                        onSelectHelpFeedback = { showHelpFeedbackDialog = true },
+                                        onSelectRateApp = ::openNeutralRateApp,
+                                    )
+                                }
+
+                                is AppScreen.ThemeMode -> {
+                                    ThemeModeScreen(
+                                        currentMode = uiState.preferences.themeMode,
+                                        onSelectMode = messagesViewModel::updateThemeMode,
+                                        onBack = messagesViewModel::navigateHome,
+                                    )
+                                }
+
                                 is AppScreen.Settings -> {
                                     SettingsScreen(
                                         uiState = uiState,
                                         aiUiState = aiUiState,
                                         onBack = messagesViewModel::navigateHome,
                                         onThemeModeSelected = messagesViewModel::updateThemeMode,
+                                        onOpenThemeModeScreen = messagesViewModel::openThemeMode,
                                         onFontSizeSelected = messagesViewModel::updateFontSize,
                                         onUseSystemFontChanged = messagesViewModel::setUseSystemFont,
                                         onNotificationsToggled = messagesViewModel::setNotificationsEnabled,
+                                        onQuickAccessNotificationToggled = messagesViewModel::setQuickAccessNotificationEnabled,
+                                        onEngagementNotificationsToggled = messagesViewModel::setEngagementNotificationsEnabled,
+                                        onQuietHoursChanged = messagesViewModel::setQuietHours,
+                                        onOpenNotificationSettings = messagesViewModel::openNotificationSettings,
                                         onDelayedSendSelected = messagesViewModel::setDelayedSendSeconds,
                                         onSwipeLeftSelected = messagesViewModel::setSwipeLeftAction,
                                         onSwipeRightSelected = messagesViewModel::setSwipeRightAction,
@@ -761,6 +727,29 @@ fun MessagesApp(
                                     )
                                 }
 
+                                is AppScreen.NotificationSettings -> {
+                                    NotificationSettingsScreen(
+                                        prefs = uiState.preferences,
+                                        personalOccasions = personalOccasions,
+                                        stats = engagementStats,
+                                        onBack = messagesViewModel::openSettings,
+                                        onQuickAccessToggled = messagesViewModel::setQuickAccessNotificationEnabled,
+                                        onMorningToggled = messagesViewModel::setMorningNotificationsEnabled,
+                                        onNightToggled = messagesViewModel::setNightNotificationsEnabled,
+                                        onFestivalToggled = messagesViewModel::setFestivalNotificationsEnabled,
+                                        onFeatureToggled = messagesViewModel::setFeatureNotificationsEnabled,
+                                        onMorningTimeChanged = messagesViewModel::setMorningTime,
+                                        onNightTimeChanged = messagesViewModel::setNightTime,
+                                        onLanguageChanged = messagesViewModel::setNotificationLanguage,
+                                        onRegionalPrefsChanged = messagesViewModel::setRegionalFestivalPrefs,
+                                        onQuietHoursChanged = messagesViewModel::setQuietHours,
+                                        onDisableAllEngagement = messagesViewModel::disableAllEngagementNotifications,
+                                        onAddPersonalOccasion = messagesViewModel::addPersonalOccasion,
+                                        onDeletePersonalOccasion = messagesViewModel::deletePersonalOccasion,
+                                        onShowMessage = ::showToastMessage,
+                                    )
+                                }
+
                                 is AppScreen.LanguageSettings -> {
                                     LanguageSelectionScreen(
                                         selectedLanguage = uiState.preferences.language,
@@ -771,7 +760,6 @@ fun MessagesApp(
                                 }
                             }
                         }
-                    }
                 }
             }
 
@@ -790,17 +778,6 @@ fun MessagesApp(
                     ),
             )
         }
-    }
-
-    if (showThemeDialog) {
-        ThemeModePickerDialog(
-            currentMode = uiState.preferences.themeMode,
-            onSelect = { mode ->
-                messagesViewModel.updateThemeMode(mode)
-                showThemeDialog = false
-            },
-            onDismiss = { showThemeDialog = false },
-        )
     }
 
     if (showMarkAllReadDialog) {
@@ -837,6 +814,7 @@ fun MessagesApp(
     if (uiState.showNewMessageDialog && uiState.onboardingStep == OnboardingStep.DONE) {
         NewMessageDialog(
             initialRecipient = uiState.pendingRecipientNumber,
+            initialMessage = uiState.pendingMessageBody,
             onDismiss = messagesViewModel::dismissNewMessageDialog,
             onCreate = messagesViewModel::createNewConversation,
             onShowMessage = ::showToastMessage,
