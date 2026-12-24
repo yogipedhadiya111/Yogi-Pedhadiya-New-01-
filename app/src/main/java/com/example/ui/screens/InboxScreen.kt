@@ -256,7 +256,6 @@ fun InboxScreen(
     }
 
     val showNonOtpAd = !isSelectionMode &&
-        uiState.preferences.showAdPlaceholder &&
         uiState.selectedCategory != MessageCategory.OTPS &&
         uiState.searchQuery.isBlank() &&
         uiState.smsLoadState is SmsLoadState.Loaded
@@ -482,10 +481,7 @@ fun InboxScreen(
                         if (showNonOtpAd) {
                             item(key = "ad_placeholder_footer") {
                                 Spacer(modifier = Modifier.height(16.dp))
-                                AdPlaceholderCard(
-                                    unavailable = uiState.preferences.simulateAdUnavailable,
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                )
+                                com.example.ads.InlineAdBanner(modifier = Modifier.padding(horizontal = 16.dp))
                             }
                         }
                     }
@@ -1344,13 +1340,7 @@ private fun OffersEmptyState(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        if (showAd) {
-            Spacer(modifier = Modifier.height(28.dp))
-            AdPlaceholderCard(
-                unavailable = adUnavailable,
-                modifier = Modifier.widthIn(max = 460.dp),
-            )
-        }
+        
     }
 }
 

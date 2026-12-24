@@ -487,6 +487,7 @@ fun SettingsScreen(
                         onClick = { showPrivacyDialog = true },
                         testTag = "settings_privacy_policy_row",
                     )
+                        if (com.example.ads.AdManager.privacyOptionsRequired) { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant); SettingsClickableRow(icon = Icons.Outlined.Policy, title = "Ad privacy options", subtitle = null, onClick = { com.example.ads.AdManager.activityFrom(context)?.let { com.example.ads.AdManager.showPrivacyOptions(it) } }, testTag = "settings_ad_privacy_row") }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsClickableRow(
                         icon = Icons.Outlined.Info,

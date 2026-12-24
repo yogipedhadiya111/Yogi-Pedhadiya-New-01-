@@ -20,6 +20,7 @@ android {
     targetSdk = 37
     versionCode = 1
     versionName = "1.0"
+    buildConfigField("boolean", "ADMOB_TEST_ADS", providers.gradleProperty("admobTestAds").orElse("false").get())
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -146,3 +147,4 @@ dependencies {
   "ksp"(libs.androidx.room.compiler)
   "ksp"(libs.moshi.kotlin.codegen)
 }
+dependencies { implementation("com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.7.0") }

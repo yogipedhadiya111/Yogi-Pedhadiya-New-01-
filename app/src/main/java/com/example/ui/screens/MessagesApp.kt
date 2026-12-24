@@ -71,6 +71,7 @@ fun MessagesApp(
     val uiState by messagesViewModel.uiState.collectAsStateWithLifecycle()
     val aiUiState by aiChatViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    LaunchedEffect(uiState.onboardingStep) { if (uiState.onboardingStep == OnboardingStep.DONE) com.example.ads.AdManager.activityFrom(context)?.let { com.example.ads.AdManager.requestConsent(it) } }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
