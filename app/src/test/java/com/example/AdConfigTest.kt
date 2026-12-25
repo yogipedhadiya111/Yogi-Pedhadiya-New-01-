@@ -75,4 +75,26 @@ class AdConfigTest {
         assertFalse(AdConfig.INTERSTITIAL_TRIGGER_ENABLED)
         assertFalse(AdConfig.canShowInterstitialFromHistory(0L, 0L, now))
     }
+
+    @Test
+    fun paidEventHelpers_convertMicrosAndFormatDiagnosticsWithoutPii() {
+        assertEquals(0.0, AdConfig.microsToCurrencyUnits(0L), 0.0000001)
+        assertEquals(0.005, AdConfig.microsToCurrencyUnits(5_000L), 0.0000001)
+        assertEquals(1.25, AdConfig.microsToCurrencyUnits(1_250_000L), 0.0000001)
+
+        val formatted = AdConfig.formatPaidEventLog(
+            adFormat = "BANNER_BANNER_HOME_BOTTOM",
+            adUnitId = AdConfig.TEST_BANNER,
+            valueMicros = 12_500L,
+            currencyCode = "USD",
+            precisionType = "PRECISE",
+            adSource = "AdMob Network",
+        )
+        assertTrue(formatted.contains("format=BANNER_BANNER_HOME_BOTTOM"))
+        assertTrue(formatted.contains("valueMicros=12500"))
+        assertTrue(formatted.contains("value=0.012500"))
+        assertTrue(formatted.contains("currency=USD"))
+        assertTrue(formatted.contains("precision=PRECISE"))
+        assertTrue(formatted.contains("source=AdMob Network"))
+    }
 }

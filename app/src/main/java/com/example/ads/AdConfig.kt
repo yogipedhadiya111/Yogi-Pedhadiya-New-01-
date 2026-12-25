@@ -171,6 +171,31 @@ object AdConfig {
     }
 
     /**
+     * Converts AdMob revenue micros (1,000,000 micros = 1 currency unit) to currency units.
+     */
+    fun microsToCurrencyUnits(valueMicros: Long): Double {
+        return valueMicros / 1_000_000.0
+    }
+
+    /**
+     * Formats an Impression-Level Ad Revenue paid event for debug-only diagnostics.
+     * Contains zero SMS, contact, phone, or user-identifying data.
+     */
+    fun formatPaidEventLog(
+        adFormat: String,
+        adUnitId: String,
+        valueMicros: Long,
+        currencyCode: String,
+        precisionType: String,
+        adSource: String,
+    ): String {
+        val valueUnits = microsToCurrencyUnits(valueMicros)
+        return "paid_event format=$adFormat unit=$adUnitId valueMicros=$valueMicros " +
+            "value=${"%.6f".format(java.util.Locale.US, valueUnits)} currency=$currencyCode " +
+            "precision=$precisionType source=$adSource"
+    }
+
+    /**
      * Checks whether an Interstitial impression satisfies both the 30-minute cap
      * and the shared fullscreen cooldown.
      */
@@ -186,3 +211,86 @@ object AdConfig {
         return lastInterstitialMs <= 0L || nowMs - lastInterstitialMs >= INTERSTITIAL_MIN_INTERVAL_MS
     }
 }
+
+/**
+ * Debug-only AdMob diagnostic logger for load errors, show errors, and paid events.
+ * Intentionally does NOT emit duplicate Firebase `ad_impression` events because AdMob
+ * is linked to Firebase for automatic impression-level revenue reporting.
+ */
+object AdDiagnostics {
+    private const val TAG = "MessaFlowAds"
+
+    fun resolveAdSource(responseInfo: com.google.android.libraries.ads.mobile.sdk.common.ResponseInfo?): String {
+        if (responseInfo == null) return "unknown"
+        return responseInfo.loadedAdSourceResponseInfo?.name?.takeIf { it.isNotBlank() }
+            ?: responseInfo.adapterClassName?.takeIf { it.isNotBlank() }
+            ?: "unknown"
+    }
+
+    fun logPaidEvent(
+        context: Context,
+        adFormat: String,
+        adUnitId: String,
+        adValue: com.google.android.libraries.ads.mobile.sdk.common.AdValue,
+        responseInfo: com.google.android.libraries.ads.mobile.sdk.common.ResponseInfo?,
+    ) {
+        val isTestAd = AdConfig.useTestAds(context)
+        com.example.analytics.MetaAnalytics.logAdImpressionRevenue(
+            context = context,
+            adFormat = adFormat,
+            adUnitId = adUnitId,
+            valueMicros = adValue.valueMicros,
+            currencyCode = adValue.currencyCode,
+            responseId = responseInfo?.responseId,
+            isTestAd = isTestAd,
+        )
+        if (!BuildConfig.DEBUG && !isTestAd) return
+        val message = AdConfig.formatPaidEventLog(
+            adFormat = adFormat,
+            adUnitId = adUnitId,
+            valueMicros = adValue.valueMicros,
+            currencyCode = adValue.currencyCode,
+            precisionType = adValue.precisionType.name,
+            adSource = resolveAdSource(responseInfo),
+        )
+        android.util.Log.d(TAG, message)
+    }
+
+    fun logAdLoaded(context: Context, adFormat: String, adUnitId: String) {
+        if (!BuildConfig.DEBUG && !AdConfig.useTestAds(context)) return
+        android.util.Log.d(TAG, "ad_loaded format=$adFormat unit=$adUnitId testMode=${AdConfig.useTestAds(context)}")
+    }
+
+    fun logAdLoadFailure(
+        context: Context,
+        adFormat: String,
+        adUnitId: String,
+        error: com.google.android.libraries.ads.mobile.sdk.common.LoadAdError,
+    ) {
+        if (!BuildConfig.DEBUG && !AdConfig.useTestAds(context)) return
+        android.util.Log.w(
+            TAG,
+            "ad_load_failed format=$adFormat unit=$adUnitId code=${error.code} " +
+                "msg=${error.message} responseId=${error.responseInfo?.responseId ?: "none"}",
+        )
+    }
+
+    fun logAdShowFailure(
+        context: Context,
+        adFormat: String,
+        adUnitId: String,
+        error: com.google.android.libraries.ads.mobile.sdk.common.FullScreenContentError,
+    ) {
+        if (!BuildConfig.DEBUG && !AdConfig.useTestAds(context)) return
+        android.util.Log.w(
+            TAG,
+            "ad_show_failed format=$adFormat unit=$adUnitId code=${error.code} msg=${error.message}",
+        )
+    }
+
+    fun logConsentState(context: Context, message: String) {
+        if (!BuildConfig.DEBUG && !AdConfig.useTestAds(context)) return
+        android.util.Log.d(TAG, "ump: $message")
+    }
+}
+

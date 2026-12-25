@@ -9,11 +9,14 @@ import java.lang.ref.WeakReference
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.example.analytics.AppAnalytics
+import com.example.analytics.MetaAnalytics
 import com.google.android.libraries.ads.mobile.sdk.MobileAds
 import com.google.android.libraries.ads.mobile.sdk.appopen.AppOpenAd
 import com.google.android.libraries.ads.mobile.sdk.appopen.AppOpenAdEventCallback
 import com.google.android.libraries.ads.mobile.sdk.common.AdLoadCallback
 import com.google.android.libraries.ads.mobile.sdk.common.AdRequest
+import com.google.android.libraries.ads.mobile.sdk.common.AdValue
 import com.google.android.libraries.ads.mobile.sdk.common.FullScreenContentError
 import com.google.android.libraries.ads.mobile.sdk.common.LoadAdError
 import com.google.android.libraries.ads.mobile.sdk.initialization.InitializationConfig
@@ -40,6 +43,12 @@ object AdManager {
 
     var isFullscreenAdShowing by mutableStateOf(false)
         private set
+
+    /**
+     * Suppresses all fullscreen ads (App Open / Interstitial) during sensitive user flows
+     * such as Google Drive sign-in, backup, restore, or confirmation dialogs.
+     */
+    var isSensitiveFlowActive by mutableStateOf(false)
 
     private var sdkStarted = false
     private var sdkInitialized = false
@@ -72,15 +81,21 @@ object AdManager {
         val consent = UserMessagingPlatform.getConsentInformation(activity)
         // Allow previously granted consent to initialize ads promptly even if offline.
         if (consent.canRequestAds()) {
+            AppAnalytics.updateAdConsent(activity.applicationContext, canRequestAds = true)
+            MetaAnalytics.updateConsentAndInit(activity.applicationContext, canRequestAds = true)
             startSdk(activity)
         }
         consent.requestConsentInfoUpdate(
             activity,
             ConsentRequestParameters.Builder().build(),
             { onConsentUpdated(activity) },
-            {
+            { error ->
                 consentFlowActive = false
-                if (consent.canRequestAds()) {
+                AdDiagnostics.logConsentState(activity, "update_failed code=${error.errorCode} msg=${error.message}")
+                val canRequest = consent.canRequestAds()
+                AppAnalytics.updateAdConsent(activity.applicationContext, canRequestAds = canRequest)
+                MetaAnalytics.updateConsentAndInit(activity.applicationContext, canRequestAds = canRequest)
+                if (canRequest) {
                     startSdk(activity)
                 } else {
                     adsReady = false
@@ -95,9 +110,15 @@ object AdManager {
             ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
         UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { error ->
             consentFlowActive = false
-            if (error == null && consent.canRequestAds()) {
+            val canRequest = consent.canRequestAds()
+            AppAnalytics.updateAdConsent(activity.applicationContext, canRequestAds = canRequest)
+            MetaAnalytics.updateConsentAndInit(activity.applicationContext, canRequestAds = canRequest)
+            if (error != null) {
+                AdDiagnostics.logConsentState(activity, "form_error code=${error.errorCode} msg=${error.message}")
+            }
+            if (error == null && canRequest) {
                 startSdk(activity)
-            } else if (!consent.canRequestAds()) {
+            } else if (!canRequest) {
                 consentReady = false
                 adsReady = false
             }
@@ -114,7 +135,13 @@ object AdManager {
             val consent = UserMessagingPlatform.getConsentInformation(activity)
             privacyOptionsRequired = consent.privacyOptionsRequirementStatus ==
                 ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
-            if (error == null && consent.canRequestAds()) {
+            val canRequest = consent.canRequestAds()
+            AppAnalytics.updateAdConsent(activity.applicationContext, canRequestAds = canRequest)
+            MetaAnalytics.updateConsentAndInit(activity.applicationContext, canRequestAds = canRequest)
+            if (error != null) {
+                AdDiagnostics.logConsentState(activity, "privacy_options_error code=${error.errorCode} msg=${error.message}")
+            }
+            if (error == null && canRequest) {
                 startSdk(activity)
             }
         }
@@ -152,7 +179,7 @@ object AdManager {
     // ------------------------------------------------------------------
 
     fun canShowAppOpen(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean {
-        if (!adsReady || isFullscreenAdShowing || consentFlowActive) return false
+        if (!adsReady || isFullscreenAdShowing || consentFlowActive || isSensitiveFlowActive) return false
         val prefs = context.getSharedPreferences(AdConfig.CAPS_PREFS_NAME, Context.MODE_PRIVATE)
         val timestamps = parseTimestamps(prefs.getString(AdConfig.KEY_APP_OPEN_TIMESTAMPS, ""))
         val lastFullscreen = prefs.getLong(AdConfig.KEY_LAST_FULLSCREEN_MS, 0L)
@@ -188,12 +215,14 @@ object AdManager {
                         isLoadingAppOpen = false
                         cachedAppOpenAd = ad
                         appOpenLoadTimeMs = System.currentTimeMillis()
+                        AdDiagnostics.logAdLoaded(appContext, "APP_OPEN", unitId)
                     }
                 }
 
                 override fun onAdFailedToLoad(adError: LoadAdError) {
                     mainHandler.post {
                         isLoadingAppOpen = false
+                        AdDiagnostics.logAdLoadFailure(appContext, "APP_OPEN", unitId, adError)
                     }
                 }
             },
@@ -252,8 +281,19 @@ object AdManager {
 
             override fun onAdFailedToShowFullScreenContent(fullScreenContentError: FullScreenContentError) {
                 mainHandler.post {
+                    AdDiagnostics.logAdShowFailure(appContext, "APP_OPEN", ad.adUnitId, fullScreenContentError)
                     finishFullscreen(preloadNext = true)
                 }
+            }
+
+            override fun onAdPaid(value: AdValue) {
+                AdDiagnostics.logPaidEvent(
+                    context = appContext,
+                    adFormat = "APP_OPEN",
+                    adUnitId = ad.adUnitId,
+                    adValue = value,
+                    responseInfo = ad.getResponseInfo(),
+                )
             }
         }
         val target = activityRef.get()
@@ -274,7 +314,7 @@ object AdManager {
 
     fun canShowInterstitial(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean {
         if (!AdConfig.INTERSTITIAL_TRIGGER_ENABLED) return false
-        if (!adsReady || isFullscreenAdShowing || consentFlowActive) return false
+        if (!adsReady || isFullscreenAdShowing || consentFlowActive || isSensitiveFlowActive) return false
         val prefs = context.getSharedPreferences(AdConfig.CAPS_PREFS_NAME, Context.MODE_PRIVATE)
         val lastInterstitial = prefs.getLong(AdConfig.KEY_LAST_INTERSTITIAL_MS, 0L)
         val lastFullscreen = prefs.getLong(AdConfig.KEY_LAST_FULLSCREEN_MS, 0L)
@@ -302,12 +342,14 @@ object AdManager {
                     mainHandler.post {
                         isLoadingInterstitial = false
                         cachedInterstitialAd = ad
+                        AdDiagnostics.logAdLoaded(appContext, "INTERSTITIAL", unitId)
                     }
                 }
 
                 override fun onAdFailedToLoad(adError: LoadAdError) {
                     mainHandler.post {
                         isLoadingInterstitial = false
+                        AdDiagnostics.logAdLoadFailure(appContext, "INTERSTITIAL", unitId, adError)
                     }
                 }
             },
@@ -334,9 +376,25 @@ object AdManager {
 
             override fun onAdFailedToShowFullScreenContent(fullScreenContentError: FullScreenContentError) {
                 mainHandler.post {
+                    AdDiagnostics.logAdShowFailure(
+                        activity.applicationContext,
+                        "INTERSTITIAL",
+                        ad.adUnitId,
+                        fullScreenContentError,
+                    )
                     isFullscreenAdShowing = false
                     ad.destroy()
                 }
+            }
+
+            override fun onAdPaid(value: AdValue) {
+                AdDiagnostics.logPaidEvent(
+                    context = activity.applicationContext,
+                    adFormat = "INTERSTITIAL",
+                    adUnitId = ad.adUnitId,
+                    adValue = value,
+                    responseInfo = ad.getResponseInfo(),
+                )
             }
         }
         try {

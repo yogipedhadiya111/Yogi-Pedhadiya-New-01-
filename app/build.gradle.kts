@@ -1,13 +1,10 @@
-// Disabled while Firebase setup for com.yogipedhadiya.sms.messages is not configured.
-// Re-enable once app/google-services.json includes a client for com.yogipedhadiya.sms.messages.
-// import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
-
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
   alias(libs.plugins.google.devtools.ksp)
   alias(libs.plugins.secrets)
   alias(libs.plugins.google.services)
+  alias(libs.plugins.firebase.crashlytics)
 }
 
 android {
@@ -21,6 +18,20 @@ android {
     versionCode = 1
     versionName = "1.0"
     buildConfigField("boolean", "ADMOB_TEST_ADS", providers.gradleProperty("admobTestAds").orElse("false").get())
+    val rawMetaClientToken = providers.environmentVariable("META_CLIENT_TOKEN")
+      .orElse(providers.gradleProperty("META_CLIENT_TOKEN"))
+      .orElse("")
+      .get()
+      .trim()
+    val metaClientToken = if (
+      rawMetaClientToken.equals("YOUR_META_CLIENT_TOKEN", ignoreCase = true) ||
+      rawMetaClientToken.startsWith("REPLACE_WITH_", ignoreCase = true)
+    ) {
+      ""
+    } else {
+      rawMetaClientToken.replace("\\", "\\\\").replace("\"", "\\\"")
+    }
+    resValue("string", "facebook_client_token", metaClientToken)
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -65,6 +76,7 @@ android {
   buildFeatures {
     compose = true
     buildConfig = true
+    resValues = true
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   dependenciesInfo {
@@ -89,6 +101,9 @@ dependencies {
   implementation(platform(libs.androidx.compose.bom))
   implementation(platform(libs.firebase.bom))
   implementation(libs.firebase.analytics)
+  implementation(libs.firebase.crashlytics)
+  implementation(libs.ads.mobile.sdk)
+  implementation(libs.facebook.core)
   // implementation(libs.accompanist.permissions)
   implementation(libs.androidx.activity.compose)
   // implementation(libs.androidx.camera.camera2)
@@ -130,6 +145,7 @@ dependencies {
   implementation(libs.logging.interceptor)
   implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
+  implementation(libs.play.services.auth)
   // implementation(libs.play.services.location)
   implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)
@@ -148,4 +164,3 @@ dependencies {
   "ksp"(libs.androidx.room.compiler)
   "ksp"(libs.moshi.kotlin.codegen)
 }
-dependencies { implementation("com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.7.0") }

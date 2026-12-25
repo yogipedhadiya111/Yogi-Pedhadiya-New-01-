@@ -132,6 +132,7 @@ fun SettingsScreen(
     var showSwipeDialog by remember { mutableStateOf(false) }
     var showSignatureDialog by remember { mutableStateOf(false) }
     var showQuietHoursDialog by remember { mutableStateOf(false) }
+    var showTestCrashDialog by remember { mutableStateOf(false) }
     var pendingNotifToggle by remember { mutableStateOf<String?>(null) }
 
     val notifPermissionNeededMsg = stringResource(R.string.settings_notif_permission_needed)
@@ -533,7 +534,7 @@ fun SettingsScreen(
                     SettingsClickableRow(
                         icon = Icons.Outlined.Backup,
                         title = stringResource(R.string.drawer_backup_restore),
-                        subtitle = stringResource(R.string.backup_privacy_title),
+                        subtitle = stringResource(R.string.settings_backup_restore_subtitle),
                         onClick = onOpenBackupRestore,
                         testTag = "settings_backup_restore_row",
                     )
@@ -665,11 +666,45 @@ fun SettingsScreen(
                         onClick = { showAboutDialog = true },
                         testTag = "settings_about_row",
                     )
+                    if (BuildConfig.DEBUG) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        SettingsClickableRow(
+                            icon = Icons.Outlined.Info,
+                            title = stringResource(R.string.debug_crashlytics_test_title),
+                            subtitle = stringResource(R.string.debug_crashlytics_test_subtitle),
+                            onClick = { showTestCrashDialog = true },
+                            testTag = "settings_debug_crash_test_row",
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
+    }
+
+    if (BuildConfig.DEBUG && showTestCrashDialog) {
+        AlertDialog(
+            onDismissRequest = { showTestCrashDialog = false },
+            title = { Text(stringResource(R.string.debug_crashlytics_test_title)) },
+            text = { Text(stringResource(R.string.debug_crashlytics_test_confirm)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showTestCrashDialog = false
+                        com.example.analytics.AppAnalytics.triggerDebugTestCrash()
+                    },
+                    modifier = Modifier.testTag("settings_debug_crash_confirm_button"),
+                ) {
+                    Text(stringResource(R.string.debug_crashlytics_test_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTestCrashDialog = false }) {
+                    Text(stringResource(R.string.cancel_action))
+                }
+            },
+        )
     }
 
     if (showFontSizeDialog) {

@@ -4,6 +4,7 @@ import android.app.Application
 import android.text.format.DateFormat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.analytics.AppAnalytics
 import com.example.data.PreferencesStore
 import com.example.model.AppFontSize
 import com.example.model.AppLanguage
@@ -128,6 +129,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
 
     fun refreshDefaultSmsState(fromRoleResult: Boolean = false) {
         val ctx = getApplication<Application>()
+        val wasEligible = _uiState.value.isDefaultSmsApp && _uiState.value.hasSmsReadPermission
         val isDefault = DefaultSmsHelper.isDefaultSmsApp(ctx)
         val hasRead = DefaultSmsHelper.hasReadSmsPermission(ctx)
         val hasSend = DefaultSmsHelper.hasSendSmsPermission(ctx)
@@ -161,6 +163,10 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
             )
         }
 
+        if (fromRoleResult && !wasEligible && isDefault && hasRead) {
+            AppAnalytics.logDefaultSmsRoleGranted(ctx)
+        }
+
         if (isDefault && hasRead && _uiState.value.onboardingStep == OnboardingStep.DONE) {
             loadRealSms()
             consumePendingNotificationAction()
@@ -168,8 +174,10 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun completeLanguageOnboarding() {
+        val ctx = getApplication<Application>()
         updatePrefs { it.copy(onboardingCompleted = true) }
         _uiState.update { it.copy(onboardingStep = OnboardingStep.DONE, screen = AppScreen.Home) }
+        AppAnalytics.logOnboardingComplete(ctx, _uiState.value.preferences.language.name)
         loadRealSms()
         consumePendingNotificationAction()
     }
@@ -293,6 +301,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun openConversation(conversationId: String) {
+        AppAnalytics.logMessageScreenOpen(getApplication<Application>(), source = "thread")
         _uiState.update { state ->
             state.copy(screen = AppScreen.ConversationDetail(conversationId))
         }
@@ -664,16 +673,20 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
     fun restoreBackupJson(rawJson: String): Result<PreferencesStore.BackupImportSummary> {
         val result = prefsStore.restoreFromBackupJson(rawJson)
         if (result.isSuccess) {
-            _uiState.update {
-                it.copy(
-                    preferences = prefsStore.load(),
-                    blockedNumbers = prefsStore.loadBlockedNumbers(),
-                    scheduledMessages = prefsStore.loadScheduledMessages(),
-                )
-            }
-            loadRealSms()
+            reloadAfterBackupRestore()
         }
         return result
+    }
+
+    fun reloadAfterBackupRestore() {
+        _uiState.update {
+            it.copy(
+                preferences = prefsStore.load(),
+                blockedNumbers = prefsStore.loadBlockedNumbers(),
+                scheduledMessages = prefsStore.loadScheduledMessages(),
+            )
+        }
+        loadRealSms()
     }
 
     fun openNewMessageDialog(prefillRecipient: String? = null) {
@@ -911,6 +924,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
             enabled = enabled,
             userToggledOn = enabled,
         )
+        AppAnalytics.logNotificationPreferencesChanged(ctx, "QUICK_ACCESS")
     }
 
     fun setEngagementNotificationsEnabled(enabled: Boolean) {
@@ -918,6 +932,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
         updatePrefs { it.copy(engagementNotificationsEnabled = enabled, featureNotificationsEnabled = enabled) }
         EngagementScheduler.syncFromPreferences(ctx, _uiState.value.preferences)
         EngagementAnalytics.record(ctx, EngagementRepository.EVENT_PREF_CHANGED, "FEATURE")
+        AppAnalytics.logNotificationPreferencesChanged(ctx, "FEATURE")
     }
 
     fun setMorningNotificationsEnabled(enabled: Boolean) = updateEngagementPref("MORNING") {
@@ -970,6 +985,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
         }
         EngagementScheduler.cancelAll(ctx)
         EngagementAnalytics.record(ctx, EngagementRepository.EVENT_PREF_CHANGED, "DISABLE_ALL")
+        AppAnalytics.logNotificationPreferencesChanged(ctx, "DISABLE_ALL")
     }
 
     fun addPersonalOccasion(
@@ -999,6 +1015,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
         updatePrefs(transform)
         EngagementScheduler.syncFromPreferences(ctx, _uiState.value.preferences)
         EngagementAnalytics.record(ctx, EngagementRepository.EVENT_PREF_CHANGED, category)
+        AppAnalytics.logNotificationPreferencesChanged(ctx, category)
     }
 
     fun setQuietHours(startHour: Int, endHour: Int) {
@@ -1010,6 +1027,7 @@ class MessagesViewModel(application: Application) : AndroidViewModel(application
             )
         }
         EngagementAnalytics.record(ctx, EngagementRepository.EVENT_PREF_CHANGED, "QUIET_HOURS")
+        AppAnalytics.logNotificationPreferencesChanged(ctx, "QUIET_HOURS")
     }
 
     fun setShowAdPlaceholder(show: Boolean) = updatePrefs { it.copy(showAdPlaceholder = show) }

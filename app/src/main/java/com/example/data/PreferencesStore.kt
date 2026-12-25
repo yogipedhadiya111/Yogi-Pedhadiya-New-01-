@@ -464,6 +464,150 @@ class PreferencesStore(context: Context) {
         }
     }
 
+    /**
+     * Merges supported settings and local organization metadata from a validated backup JSON
+     * without silently deleting existing pinned, archived, starred, blocked, or scheduled items.
+     */
+    fun mergeFromBackupJson(rawJson: String): Result<BackupImportSummary> {
+        return try {
+            val root = JSONObject(rawJson)
+            if (root.optString("format") != "messages_local_backup") {
+                return Result.failure(IllegalArgumentException("Unrecognized backup file format."))
+            }
+
+            root.optJSONObject("preferences")?.let { p ->
+                val cur = load()
+                val theme = ThemeMode.entries.firstOrNull { it.name == p.optString("themeMode") } ?: cur.themeMode
+                val lang = AppLanguage.entries.firstOrNull { it.code == p.optString("language") } ?: cur.language
+                val hideBlocked = p.optBoolean("hideBlockedFromInbox", cur.hideBlockedFromInbox)
+                val font = AppFontSize.entries.firstOrNull { it.name == p.optString("fontSize") } ?: cur.fontSize
+                val useSysFont = p.optBoolean("useSystemFont", cur.useSystemFont)
+                val delay = p.optInt("delayedSendSeconds", cur.delayedSendSeconds)
+                    .let { if (it in ALLOWED_DELAY_SECONDS) it else cur.delayedSendSeconds }
+                val swipeLeft = SwipeAction.entries.firstOrNull { it.name == p.optString("swipeLeftAction") } ?: cur.swipeLeftAction
+                val swipeRight = SwipeAction.entries.firstOrNull { it.name == p.optString("swipeRightAction") } ?: cur.swipeRightAction
+                val sig = if (p.has("signatureText")) p.optString("signatureText", "") else cur.signatureText
+                val quickAccess = p.optBoolean("quickAccessNotificationEnabled", cur.quickAccessNotificationEnabled)
+                val engagement = p.optBoolean("engagementNotificationsEnabled", cur.engagementNotificationsEnabled)
+                val morning = p.optBoolean("morningNotificationsEnabled", cur.morningNotificationsEnabled)
+                val night = p.optBoolean("nightNotificationsEnabled", cur.nightNotificationsEnabled)
+                val festival = p.optBoolean("festivalNotificationsEnabled", cur.festivalNotificationsEnabled)
+                val feature = p.optBoolean("featureNotificationsEnabled", cur.featureNotificationsEnabled)
+                val mHour = p.optInt("morningHour", cur.morningHour).coerceIn(0, 23)
+                val mMin = p.optInt("morningMinute", cur.morningMinute).coerceIn(0, 59)
+                val nHour = p.optInt("nightHour", cur.nightHour).coerceIn(0, 23)
+                val nMin = p.optInt("nightMinute", cur.nightMinute).coerceIn(0, 59)
+                val nLang = p.optString("notificationLanguage", cur.notificationLanguage).ifBlank { "system" }
+                val incIn = p.optBoolean("includeIndianFestivals", cur.includeIndianFestivals)
+                val incIntl = p.optBoolean("includeInternationalDays", cur.includeInternationalDays)
+                val incPersonal = p.optBoolean("includePersonalOccasions", cur.includePersonalOccasions)
+                val quietStart = p.optInt("quietHoursStartHour", cur.quietHoursStartHour).coerceIn(0, 23)
+                val quietEnd = p.optInt("quietHoursEndHour", cur.quietHoursEndHour).coerceIn(0, 23)
+                save(
+                    cur.copy(
+                        themeMode = theme,
+                        language = lang,
+                        hideBlockedFromInbox = hideBlocked,
+                        fontSize = font,
+                        useSystemFont = useSysFont,
+                        delayedSendSeconds = delay,
+                        swipeLeftAction = swipeLeft,
+                        swipeRightAction = swipeRight,
+                        signatureText = sig,
+                        quickAccessNotificationEnabled = quickAccess,
+                        engagementNotificationsEnabled = engagement,
+                        morningNotificationsEnabled = morning,
+                        nightNotificationsEnabled = night,
+                        festivalNotificationsEnabled = festival,
+                        featureNotificationsEnabled = feature,
+                        morningHour = mHour,
+                        morningMinute = mMin,
+                        nightHour = nHour,
+                        nightMinute = nMin,
+                        notificationLanguage = nLang,
+                        includeIndianFestivals = incIn,
+                        includeInternationalDays = incIntl,
+                        includePersonalOccasions = incPersonal,
+                        quietHoursStartHour = quietStart,
+                        quietHoursEndHour = quietEnd,
+                    )
+                )
+            }
+
+            val pinned = loadPinnedThreadIds() + jsonArrayToStringSet(root.optJSONArray("pinnedThreadIds"))
+            val archived = loadArchivedThreadIds() + jsonArrayToStringSet(root.optJSONArray("archivedThreadIds"))
+            val starredThreads = loadStarredThreadIds() + jsonArrayToStringSet(root.optJSONArray("starredThreadIds"))
+            val starredMessages = loadStarredMessageIds() + jsonArrayToStringSet(root.optJSONArray("starredMessageIds"))
+            val incomingBlocked = jsonArrayToStringSet(root.optJSONArray("blockedNumbers"))
+                .map(::normalizeBlockedKey)
+                .filter { it.isNotEmpty() }
+                .toSet()
+            val blocked = loadBlockedNumbers() + incomingBlocked
+
+            prefs.edit()
+                .putStringSet(KEY_PINNED_THREADS, pinned)
+                .putStringSet(KEY_ARCHIVED_THREADS, archived)
+                .putStringSet(KEY_STARRED_THREADS, starredThreads)
+                .putStringSet(KEY_STARRED_MESSAGES, starredMessages)
+                .putStringSet(KEY_BLOCKED_NUMBERS, blocked)
+                .apply()
+
+            val overrides = loadCategoryOverrides().toMutableMap()
+            var importedOverrides = 0
+            root.optJSONObject("categoryOverrides")?.let { obj ->
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val cat = MessageCategory.entries.firstOrNull {
+                        it.name == obj.optString(k) && it != MessageCategory.ALL
+                    }
+                    if (cat != null) {
+                        overrides[k] = cat
+                        importedOverrides++
+                    }
+                }
+            }
+            persistCategoryOverrides(overrides)
+
+            val existingScheduledById = loadScheduledMessages().associateBy { it.id }.toMutableMap()
+            var importedScheduled = 0
+            root.optJSONArray("scheduledMessages")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val id = obj.optString("id").takeIf { it.isNotBlank() } ?: continue
+                    val recipient = obj.optString("recipient").takeIf { it.isNotBlank() } ?: continue
+                    val body = obj.optString("body").takeIf { it.isNotBlank() } ?: continue
+                    if (!existingScheduledById.containsKey(id)) {
+                        existingScheduledById[id] = ScheduledSms(
+                            id = id,
+                            recipient = recipient,
+                            body = body,
+                            scheduledTimeMs = obj.optLong("scheduledTimeMs", 0L),
+                            createdAtMs = obj.optLong("createdAtMs", 0L),
+                        )
+                        importedScheduled++
+                    }
+                }
+            }
+            saveScheduledMessages(existingScheduledById.values.toList().sortedBy { it.scheduledTimeMs })
+
+            val snapshotCount = root.optJSONArray("smsSnapshot")?.length() ?: 0
+            Result.success(
+                BackupImportSummary(
+                    archivedCount = jsonArrayToStringSet(root.optJSONArray("archivedThreadIds")).size,
+                    starredThreadsCount = jsonArrayToStringSet(root.optJSONArray("starredThreadIds")).size,
+                    starredMessagesCount = jsonArrayToStringSet(root.optJSONArray("starredMessageIds")).size,
+                    blockedCount = incomingBlocked.size,
+                    overridesCount = importedOverrides,
+                    scheduledCount = importedScheduled,
+                    snapshotSmsCount = snapshotCount,
+                )
+            )
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     private fun jsonArrayToStringSet(arr: JSONArray?): Set<String> {
         if (arr == null) return emptySet()
         val set = mutableSetOf<String>()

@@ -2,8 +2,8 @@ package com.example.notifications
 
 import android.content.Context
 import android.os.Bundle
+import com.example.analytics.AppAnalytics
 import com.example.notifications.db.EngagementRepository
-import com.google.firebase.analytics.FirebaseAnalytics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -11,9 +11,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Privacy-safe engagement event recorder.
- * Always stores anonymized counters locally in Room (zero SMS content, zero phone numbers,
- * zero recipient info). Calls FirebaseAnalytics only as a non-PII event signal; actual cloud
- * collection continues to respect the manifest's `firebase_analytics_collection_enabled=false`.
+ * Stores anonymized counters locally in Room (zero SMS content, zero phone numbers,
+ * zero recipient info) and forwards non-PII event metadata via [AppAnalytics].
  */
 object EngagementAnalytics {
 
@@ -31,12 +30,12 @@ object EngagementAnalytics {
                 EngagementRepository(appContext).logEvent(eventType, category, notificationId)
             }
         }
-        runCatching {
-            val bundle = Bundle().apply {
-                if (category.isNotBlank()) putString("notif_category", category)
-                if (notificationId.isNotBlank()) putString("notif_id", notificationId)
-            }
-            FirebaseAnalytics.getInstance(appContext).logEvent(eventType, bundle)
+        // AppAnalytics.logNotificationPreferencesChanged logs the canonical plural event to Firebase.
+        if (eventType == EngagementRepository.EVENT_PREF_CHANGED) return
+        val bundle = Bundle().apply {
+            if (category.isNotBlank()) putString("notif_category", category.take(32))
+            if (notificationId.isNotBlank()) putString("notif_id", notificationId.take(40))
         }
+        AppAnalytics.logCustomEvent(appContext, eventType, bundle)
     }
 }

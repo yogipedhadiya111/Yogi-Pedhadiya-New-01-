@@ -51,13 +51,16 @@ import com.example.R
 import com.google.android.libraries.ads.mobile.sdk.banner.AdSize
 import com.google.android.libraries.ads.mobile.sdk.banner.AdView
 import com.google.android.libraries.ads.mobile.sdk.banner.BannerAd
+import com.google.android.libraries.ads.mobile.sdk.banner.BannerAdEventCallback
 import com.google.android.libraries.ads.mobile.sdk.banner.BannerAdRequest
 import com.google.android.libraries.ads.mobile.sdk.common.AdChoicesPlacement
 import com.google.android.libraries.ads.mobile.sdk.common.AdChoicesView
 import com.google.android.libraries.ads.mobile.sdk.common.AdLoadCallback
+import com.google.android.libraries.ads.mobile.sdk.common.AdValue
 import com.google.android.libraries.ads.mobile.sdk.common.LoadAdError
 import com.google.android.libraries.ads.mobile.sdk.nativead.MediaView
 import com.google.android.libraries.ads.mobile.sdk.nativead.NativeAd
+import com.google.android.libraries.ads.mobile.sdk.nativead.NativeAdEventCallback
 import com.google.android.libraries.ads.mobile.sdk.nativead.NativeAdLoader
 import com.google.android.libraries.ads.mobile.sdk.nativead.NativeAdLoaderCallback
 import com.google.android.libraries.ads.mobile.sdk.nativead.NativeAdRequest
@@ -110,14 +113,27 @@ object NativeAdCache {
             .setAdChoicesPlacement(AdChoicesPlacement.TOP_RIGHT)
             .build()
 
+        val appContext = context.applicationContext
         NativeAdLoader.load(
             request,
             object : NativeAdLoaderCallback {
                 override fun onNativeAdLoaded(nativeAd: NativeAd) {
+                    nativeAd.adEventCallback = object : NativeAdEventCallback {
+                        override fun onAdPaid(value: AdValue) {
+                            AdDiagnostics.logPaidEvent(
+                                context = appContext,
+                                adFormat = "NATIVE_${placement.name}",
+                                adUnitId = nativeAd.adUnitId,
+                                adValue = value,
+                                responseInfo = nativeAd.getResponseInfo(),
+                            )
+                        }
+                    }
                     mainHandler.post {
                         inFlight.remove(cacheKey)
                         failed.remove(cacheKey)
                         ads.put(cacheKey, nativeAd)?.destroy()
+                        AdDiagnostics.logAdLoaded(appContext, "NATIVE_${placement.name}", unitId)
                         val pending = listeners.remove(cacheKey).orEmpty()
                         pending.forEach { it(nativeAd) }
                     }
@@ -127,6 +143,7 @@ object NativeAdCache {
                     mainHandler.post {
                         inFlight.remove(cacheKey)
                         failed.add(cacheKey)
+                        AdDiagnostics.logAdLoadFailure(appContext, "NATIVE_${placement.name}", unitId, adError)
                         val pending = listeners.remove(cacheKey).orEmpty()
                         pending.forEach { it(null) }
                     }
@@ -181,15 +198,29 @@ fun AnchoredAdaptiveBanner(
             val unitId = AdConfig.unitId(context, placement)
             val adSize = AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, widthDp)
             val request = BannerAdRequest.Builder(unitId, adSize).build()
+            val appContext = context.applicationContext
             adView.loadAd(
                 request,
                 object : AdLoadCallback<BannerAd> {
                     override fun onAdLoaded(ad: BannerAd) {
+                        ad.adEventCallback = object : BannerAdEventCallback {
+                            override fun onAdPaid(value: AdValue) {
+                                AdDiagnostics.logPaidEvent(
+                                    context = appContext,
+                                    adFormat = "BANNER_${placement.name}",
+                                    adUnitId = ad.adUnitId,
+                                    adValue = value,
+                                    responseInfo = ad.getResponseInfo(),
+                                )
+                            }
+                        }
+                        AdDiagnostics.logAdLoaded(appContext, "BANNER_${placement.name}", unitId)
                         loaded = true
                         onLoadedChange(true)
                     }
 
                     override fun onAdFailedToLoad(adError: LoadAdError) {
+                        AdDiagnostics.logAdLoadFailure(appContext, "BANNER_${placement.name}", unitId, adError)
                         loaded = false
                         onLoadedChange(false)
                     }

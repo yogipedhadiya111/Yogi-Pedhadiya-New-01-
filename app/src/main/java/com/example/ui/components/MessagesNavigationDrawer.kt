@@ -8,9 +8,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,26 +22,23 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Brightness6
-import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.MarkChatRead
 import androidx.compose.material.icons.outlined.PhoneDisabled
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Translate
-import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -68,27 +67,19 @@ import com.example.BuildConfig
 import com.example.R
 import com.example.model.AppScreen
 import com.example.model.ThemeMode
-import com.example.ui.theme.MessagesBlue
+import com.example.ui.theme.MessaFlowBlue
+import com.example.ui.theme.MessaFlowIndigo
 
 /**
- * Full-height navigation drawer matching the dark charcoal reference screenshots.
- * Adapts width across compact phones (near full-screen) and larger screens.
- *
- * Play Game and More Apps are intentionally hidden because no real sponsored/ad
- * destinations are configured in this project.
+ * Full-width swipe-enabled side navigation drawer sheet following MessaFlow's branding.
+ * Uses a full-size [Surface] directly instead of `ModalDrawerSheet` so the drawer
+ * bypasses Material 3's built-in 360.dp max-width cap and covers 100% of the screen
+ * while keeping native `ModalNavigationDrawer` horizontal swipe gestures intact.
  */
 @Composable
 fun MessagesNavigationDrawerSheet(
     currentScreen: AppScreen,
-    archivedCount: Int,
-    scheduledCount: Int,
-    starredCount: Int,
-    unreadCount: Int,
-    blockedCount: Int,
-    isCompactWidth: Boolean,
-    onSelectMessages: () -> Unit,
-    onSelectArchived: () -> Unit,
-    onSelectScheduled: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") isCompactWidth: Boolean,
     onSelectStarred: () -> Unit,
     onSelectMarkAllRead: () -> Unit,
     onSelectBlockAndSpam: () -> Unit,
@@ -98,60 +89,55 @@ fun MessagesNavigationDrawerSheet(
     onSelectBackupRestore: () -> Unit,
     onSelectSettings: () -> Unit,
     onSelectRemoveAdsInfo: () -> Unit,
+    onSelectPlayGame: () -> Unit,
     onSelectHelpFeedback: () -> Unit,
     onSelectRateApp: () -> Unit,
+    onSelectMoreApps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val sheetModifier = if (isCompactWidth) {
-        modifier
-            .fillMaxWidth(0.92f)
-            .fillMaxHeight()
-    } else {
-        modifier
-            .width(360.dp)
-            .fillMaxHeight()
-    }
-
-    ModalDrawerSheet(
-        modifier = sheetModifier,
-        drawerContainerColor = MaterialTheme.colorScheme.background,
-        drawerContentColor = MaterialTheme.colorScheme.onBackground,
-        drawerShape = RoundedCornerShape(0.dp),
+    Surface(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("navigation_drawer_sheet"),
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+        shape = RectangleShape,
     ) {
         Column(
             modifier = Modifier
-                .fillMaxHeight()
+                .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 16.dp),
+                .padding(bottom = 24.dp),
         ) {
-            // App icon + title header
+            // App icon and app name header (no back arrow)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MessagesBlue),
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MessaFlowBlue),
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.ic_messaflow_logo),
                         contentDescription = stringResource(R.string.app_name),
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(44.dp),
+                        modifier = Modifier.size(52.dp),
                     )
                 }
                 Text(
                     text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.headlineSmall.copy(
+                    style = MaterialTheme.typography.headlineMedium.copy(
                         fontWeight = FontWeight.Bold,
+                        fontSize = 28.sp,
                     ),
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
@@ -159,40 +145,19 @@ fun MessagesNavigationDrawerSheet(
                 )
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            // Full-width Remove ADS premium promotion card
+            RemoveAdsBannerCard(
+                onClick = onSelectRemoveAdsInfo,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
 
-            // Primary menu items in exact requested order
-            DrawerMenuRow(
-                icon = if (currentScreen is AppScreen.Home) Icons.Rounded.Sms else Icons.Outlined.Sms,
-                label = stringResource(R.string.drawer_messages),
-                selected = currentScreen is AppScreen.Home,
-                onClick = onSelectMessages,
-                testTag = "drawer_item_messages",
-            )
-            DrawerDivider()
-            DrawerMenuRow(
-                icon = Icons.Outlined.Archive,
-                label = stringResource(R.string.drawer_archived),
-                selected = currentScreen is AppScreen.Archived,
-                badgeCount = archivedCount,
-                onClick = onSelectArchived,
-                testTag = "drawer_item_archived",
-            )
-            DrawerDivider()
-            DrawerMenuRow(
-                icon = Icons.Outlined.Schedule,
-                label = stringResource(R.string.drawer_scheduled),
-                selected = currentScreen is AppScreen.Scheduled,
-                badgeCount = scheduledCount,
-                onClick = onSelectScheduled,
-                testTag = "drawer_item_scheduled",
-            )
-            DrawerDivider()
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Primary menu items in exact existing order
             DrawerMenuRow(
                 icon = Icons.Outlined.StarOutline,
                 label = stringResource(R.string.drawer_starred),
                 selected = currentScreen is AppScreen.Starred,
-                badgeCount = starredCount,
                 onClick = onSelectStarred,
                 testTag = "drawer_item_starred",
             )
@@ -201,7 +166,6 @@ fun MessagesNavigationDrawerSheet(
                 icon = Icons.Outlined.MarkChatRead,
                 label = stringResource(R.string.drawer_mark_all_read),
                 selected = false,
-                badgeCount = unreadCount,
                 onClick = onSelectMarkAllRead,
                 testTag = "drawer_item_mark_all_read",
             )
@@ -218,7 +182,6 @@ fun MessagesNavigationDrawerSheet(
                 icon = Icons.Outlined.PhoneDisabled,
                 label = stringResource(R.string.drawer_blocked_numbers),
                 selected = currentScreen is AppScreen.BlockedNumbers,
-                badgeCount = blockedCount,
                 onClick = onSelectBlockedNumbers,
                 testTag = "drawer_item_blocked_numbers",
             )
@@ -226,7 +189,7 @@ fun MessagesNavigationDrawerSheet(
             DrawerMenuRow(
                 icon = Icons.Outlined.Brightness6,
                 label = stringResource(R.string.drawer_theme_mode),
-                selected = false,
+                selected = currentScreen is AppScreen.ThemeMode,
                 onClick = onSelectThemeMode,
                 testTag = "drawer_item_theme_mode",
             )
@@ -255,17 +218,29 @@ fun MessagesNavigationDrawerSheet(
                 testTag = "drawer_item_settings",
             )
 
-            // More Options section (Play Game & More Apps omitted — no real destinations configured)
-            Spacer(modifier = Modifier.height(14.dp))
+            // More Option section
+            Spacer(modifier = Modifier.height(22.dp))
             Text(
                 text = stringResource(R.string.drawer_more_options),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 16.sp,
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
             )
 
             DrawerMenuRow(
-                icon = Icons.Outlined.HelpOutline,
+                icon = Icons.Outlined.SportsEsports,
+                label = stringResource(R.string.menu_play_game),
+                selected = false,
+                showAdTag = true,
+                onClick = onSelectPlayGame,
+                testTag = "drawer_item_play_game",
+            )
+            DrawerDivider()
+            DrawerMenuRow(
+                icon = Icons.AutoMirrored.Outlined.HelpOutline,
                 label = stringResource(R.string.drawer_help_feedback),
                 selected = false,
                 onClick = onSelectHelpFeedback,
@@ -274,10 +249,19 @@ fun MessagesNavigationDrawerSheet(
             DrawerDivider()
             DrawerMenuRow(
                 icon = Icons.Outlined.StarOutline,
-                label = stringResource(R.string.drawer_rate_app),
+                label = stringResource(R.string.menu_rate_us),
                 selected = false,
                 onClick = onSelectRateApp,
                 testTag = "drawer_item_rate_app",
+            )
+            DrawerDivider()
+            DrawerMenuRow(
+                icon = Icons.Outlined.Apps,
+                label = stringResource(R.string.menu_more_app_ad),
+                selected = false,
+                showAdTag = true,
+                onClick = onSelectMoreApps,
+                testTag = "drawer_item_more_app",
             )
         }
     }
@@ -290,70 +274,78 @@ private fun RemoveAdsBannerCard(
 ) {
     val gradient = Brush.horizontalGradient(
         colors = listOf(
-            Color(0xFF0A8CFF),
-            Color(0xFF2F7CF6),
-            Color(0xFF6B5CE7),
+            Color(0xFF0EA5E9),
+            MessaFlowBlue,
+            MessaFlowIndigo,
+            Color(0xFF7C3AED),
         )
     )
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .heightIn(min = 78.dp)
             .testTag("drawer_remove_ads_banner")
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(gradient)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(46.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFF5B82E)),
+                    .background(Color(0xFFF59E0B)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.WorkspacePremium,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(26.dp),
                 )
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Text(
-                    text = stringResource(R.string.remove_ads_title),
+                    text = stringResource(R.string.remove_ads_banner_title),
                     color = Color.White,
-                    style = MaterialTheme.typography.titleMedium.copy(
+                    style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
+                        fontSize = 18.sp,
                     ),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = stringResource(R.string.remove_ads_subtitle),
-                    color = Color.White.copy(alpha = 0.92f),
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    color = Color.White.copy(alpha = 0.94f),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.5.sp,
+                        lineHeight = 18.sp,
+                    ),
+                    softWrap = true,
                 )
             }
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(22.dp),
                 color = Color.White,
             ) {
                 Text(
-                    text = stringResource(R.string.remove_ads_unavailable_chip),
-                    color = Color(0xFF1E5ED6),
+                    text = stringResource(R.string.menu_get_now),
+                    color = MessaFlowBlue,
                     style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
                     ),
                     maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
         }
@@ -367,21 +359,22 @@ private fun DrawerMenuRow(
     selected: Boolean,
     onClick: () -> Unit,
     testTag: String,
-    badgeCount: Int = 0,
+    showAdTag: Boolean = false,
 ) {
     val rowBg = if (selected) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
     } else {
         Color.Transparent
     }
     val tint = if (selected) {
-        MaterialTheme.colorScheme.secondary
+        MaterialTheme.colorScheme.primary
     } else {
         MaterialTheme.colorScheme.onBackground
     }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 58.dp)
             .testTag(testTag)
             .semantics {
                 this.selected = selected
@@ -389,46 +382,46 @@ private fun DrawerMenuRow(
             }
             .background(rowBg)
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 15.dp),
+            .padding(horizontal = 20.dp, vertical = 17.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(24.dp),
-        )
+        Box(
+            modifier = Modifier.size(30.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(26.dp),
+            )
+        }
         Text(
             text = label,
             color = tint,
             style = MaterialTheme.typography.bodyLarge.copy(
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                fontSize = 18.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             ),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        if (badgeCount > 0) {
+        if (showAdTag) {
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = if (selected) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
-                },
+                shape = RoundedCornerShape(4.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Text(
-                    text = badgeCount.toString(),
+                    text = stringResource(R.string.ad_label).uppercase(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
                     ),
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.secondary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
         }
@@ -438,9 +431,8 @@ private fun DrawerMenuRow(
 @Composable
 private fun DrawerDivider() {
     HorizontalDivider(
-        color = MaterialTheme.colorScheme.outlineVariant,
-        thickness = 0.75.dp,
-        modifier = Modifier.padding(horizontal = 20.dp),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+        thickness = 0.8.dp,
     )
 }
 

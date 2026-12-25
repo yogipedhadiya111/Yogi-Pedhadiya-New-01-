@@ -91,9 +91,11 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         AppLifecycleTracker.setForeground(true)
         NotificationHelper.recordAppOpened(this)
+        com.example.analytics.MetaAnalytics.activateAppIfEligible(application)
     }
 
     override fun onStop() {
+        com.example.analytics.MetaAnalytics.onAppStopped()
         AppLifecycleTracker.setForeground(false)
         super.onStop()
     }
