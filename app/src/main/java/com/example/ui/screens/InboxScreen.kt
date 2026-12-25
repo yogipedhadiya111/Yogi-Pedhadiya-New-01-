@@ -1513,12 +1513,10 @@ private fun RealInboxEmptyState(
         verticalArrangement = Arrangement.Center,
     ) {
         Image(
-            painter = painterResource(id = R.drawable.img_empty_offers_1797958675675),
+            painter = painterResource(id = R.drawable.img_empty_inbox_envelope),
             contentDescription = stringResource(R.string.empty_inbox_title),
-            modifier = Modifier
-                .size(164.dp)
-                .clip(RoundedCornerShape(24.dp)),
-            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(140.dp),
+            contentScale = ContentScale.Fit,
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(

@@ -45,7 +45,7 @@
     <string name="privacy_policy_url_missing">Add your public HTTPS Privacy Policy URL in privacy_policy_url before Play Store release.</string>
     <string name="privacy_policy_url_unavailable">No browser app is available to open the Privacy Policy link.</string>
     <string name="terms_body">Messages is a local-first SMS app. SMS messages, OTPs, and transactions are kept on your device and are never uploaded to servers, analytics, or ad networks. Optional AI features run only when you explicitly submit text or a single photo.</string>
-    <string name="privacy_policy_body">Your SMS inbox, OTPs, contacts, and transaction texts stay on your device by default and are read/sent only when you set MessaFlow as your default SMS app (ROLE_SMS). MessaFlow never sends SMS content, phone numbers, OTPs, or contacts to analytics, advertising, Crashlytics, Meta, or AI services. Optional cloud backups upload only an encrypted snapshot (PBKDF2-HMAC-SHA256 + AES-256-GCM with your passphrase) to your Google Drive hidden app data folder (drive.appdata) only after you explicitly sign in and grant consent. You can switch accounts, disconnect Drive, turn off automatic backups, clear any locally wrapped auto-backup key, or delete your Drive backup at any time from Settings → Backup &amp; Restore. Local backups are saved only to a file you choose via Android Storage Access Framework. Google AdMob displays ads using Google Mobile Ads SDK and Google User Messaging Platform (UMP) consent where required; AdMob and Meta SDK follow your consent choices and never receive SMS text, OTPs, or contacts. You can update ad consent choices in Settings when required in your region.</string>
+    <string name="privacy_policy_body">Your SMS inbox, OTPs, contacts, and transaction texts stay on your device by default and are read/sent only when you set MessaFlow as your default SMS app (ROLE_SMS). If you optionally enable Caller ID &amp; Spam (ROLE_CALL_SCREENING), MessaFlow screens incoming calls strictly on-device against your local blocked-numbers list. Call history is accessed via READ_CALL_LOG only when MessaFlow holds an eligible role and you grant explicit runtime permission; access stops immediately if the role or permission is revoked. MessaFlow never sends SMS content, call logs, phone numbers, OTPs, or contacts to analytics, advertising, Crashlytics, Meta, or AI services. Optional cloud backups upload only an encrypted snapshot (PBKDF2-HMAC-SHA256 + AES-256-GCM with your passphrase) to your Google Drive hidden app data folder (drive.appdata) only after you explicitly sign in and grant consent. You can switch accounts, disconnect Drive, turn off automatic backups, clear any locally wrapped auto-backup key, or delete your Drive backup at any time from Settings → Backup &amp; Restore. Local backups are saved only to a file you choose via Android Storage Access Framework. Google AdMob displays ads using Google Mobile Ads SDK and Google User Messaging Platform (UMP) consent where required; AdMob and Meta SDK follow your consent choices and never receive SMS text, call logs, OTPs, or contacts. You can update ad consent choices in Settings when required in your region.</string>
     <string name="continue_button">Continue</string>
     <string name="done_button">Done</string>
     <string name="default_sms_setup_title">Set Messages as your default SMS app</string>
@@ -536,4 +536,39 @@
     <string name="backup_error_oauth_not_configured">Google Drive OAuth is not configured for this app signature yet. Enable Drive API and add the Android OAuth client (package + SHA-1) in Google Cloud Console.</string>
     <string name="backup_error_drive_api">Google Drive request failed (HTTP %1$d).</string>
     <string name="backup_error_generic">Backup operation failed. Please try again.</string>
+
+    <!-- Caller ID, Spam & Recent Calls -->
+    <string name="calls_search_hint">Search calls</string>
+    <string name="calls_setup_title">Set Caller ID &amp; Spam</string>
+    <string name="calls_setup_description">See caller information and view your recent calls.</string>
+    <string name="calls_set_as_default">Set as Default</string>
+    <string name="calls_role_preview_label">Default app</string>
+    <string name="calls_role_unsupported_description">Android Caller ID &amp; Spam screening requires Android 10 or newer. You can still open your phone dialer below.</string>
+    <string name="calls_role_declined_description">Caller ID &amp; Spam screening stays off until you choose MessaFlow as your default app.</string>
+    <string name="calls_role_unavailable">Caller ID &amp; Spam role selection is unavailable on this device.</string>
+    <string name="calls_permission_title">Allow Call Log Access</string>
+    <string name="calls_permission_description">Allow access to your call log to view your recent calls here.</string>
+    <string name="calls_permission_allow">Allow</string>
+    <string name="calls_permission_denied_description">Call log access was declined. Enable permission whenever you want to view recent calls here. SMS features remain unaffected.</string>
+    <string name="calls_permission_permanent_description">Call log access is turned off in system settings. Open app settings to allow it anytime.</string>
+    <string name="calls_group_today">Today</string>
+    <string name="calls_group_yesterday">Yesterday</string>
+    <string name="calls_group_older">Older</string>
+    <string name="calls_empty_title">No recent calls</string>
+    <string name="calls_empty_subtitle">Your device call history will appear here.</string>
+    <string name="calls_search_empty_title">No matching calls</string>
+    <string name="calls_search_empty_subtitle">Try a different name or phone number.</string>
+    <string name="calls_load_error_title">Could not load call history</string>
+    <string name="calls_loading_label">Loading recent calls…</string>
+    <string name="calls_call_number_cd">Call %1$s</string>
+    <string name="calls_promo_badge">PROMO</string>
+    <string name="calls_promo_subtitle">Optional ad-free upgrade — tap for details</string>
+    <string name="calls_ads_button_cd">Remove ads</string>
+    <string name="calls_unknown_caller">Unknown</string>
+    <string name="calls_direction_incoming">Incoming call</string>
+    <string name="calls_direction_outgoing">Outgoing call</string>
+    <string name="calls_direction_missed">Missed call</string>
+    <string name="calls_direction_rejected">Rejected call</string>
+    <string name="calls_direction_blocked">Blocked call</string>
+    <string name="calls_direction_voicemail">Voicemail</string>
 </resources>

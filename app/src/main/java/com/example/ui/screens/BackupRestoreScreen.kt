@@ -103,6 +103,7 @@ fun BackupRestoreScreen(
     var showAccountActionsDialog by remember { mutableStateOf(false) }
     var showDeleteCloudConfirm by remember { mutableStateOf(false) }
     var showDisconnectConfirm by remember { mutableStateOf(false) }
+    var backupBannerFailed by remember(AdManager.adsReady) { mutableStateOf(false) }
 
     // Prevent fullscreen App Open / Interstitial interruptions during sign-in, backup, or restore.
     // The bottom anchored adaptive banner remains live and consent-gated below.
@@ -411,7 +412,7 @@ fun BackupRestoreScreen(
 
         // Stable bottom AdMob anchored adaptive banner area above the Android navigation bar.
         // Live creative is supplied exclusively by AdMob (test ads in debug, production in release).
-        if (AdManager.adsReady) {
+        if (AdManager.adsReady && !backupBannerFailed) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -436,6 +437,8 @@ fun BackupRestoreScreen(
                     AnchoredAdaptiveBanner(
                         placement = AdPlacement.BANNER_HOME_BOTTOM,
                         showTopDivider = true,
+                        onLoadedChange = { loaded -> if (loaded) backupBannerFailed = false },
+                        onLoadFailed = { backupBannerFailed = true },
                     )
                 }
             }
@@ -588,7 +591,8 @@ private fun BackupOptionRowCard(
     onClick: () -> Unit,
     testTag: String,
 ) {
-    val contentAlpha = if (enabled) 1f else 0.42f
+    val isDark = com.example.ui.theme.LocalMessagesExtraColors.current.isDark
+    val contentAlpha = if (enabled) 1f else if (isDark) 0.45f else 0.58f
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,

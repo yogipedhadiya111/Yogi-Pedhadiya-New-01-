@@ -15,8 +15,8 @@ class PreferencesStore(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun load(): AppPreferencesState {
-        val themeName = prefs.getString(KEY_THEME_MODE, ThemeMode.DARK.name)
-        val themeMode = ThemeMode.entries.firstOrNull { it.name == themeName } ?: ThemeMode.DARK
+        val themeName = prefs.getString(KEY_THEME_MODE, ThemeMode.LIGHT.name)
+        val themeMode = ThemeMode.entries.firstOrNull { it.name == themeName } ?: ThemeMode.LIGHT
         val langCode = prefs.getString(KEY_LANGUAGE, AppLanguage.SYSTEM.code)
         val language = AppLanguage.entries.firstOrNull { it.code == langCode } ?: AppLanguage.SYSTEM
         val fontName = prefs.getString(KEY_FONT_SIZE, AppFontSize.NORMAL.name)

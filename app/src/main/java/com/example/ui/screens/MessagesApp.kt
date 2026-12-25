@@ -138,6 +138,7 @@ fun MessagesApp(
     var showPromoInfoTitleRes by remember { mutableStateOf<Int?>(null) }
     var isInboxSelectionMode by remember { mutableStateOf(false) }
     var homeBannerLoaded by remember { mutableStateOf(false) }
+    var homeBannerFailed by remember { mutableStateOf(false) }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
 
     val isEligibleForAppOpen by rememberUpdatedState(
@@ -324,8 +325,13 @@ fun MessagesApp(
             uiState.selectedTab == AppTab.INBOX &&
             uiState.selectedCategory != MessageCategory.PERSONAL
 
-        LaunchedEffect(canShowHomeBottomBanner) {
-            if (!canShowHomeBottomBanner) homeBannerLoaded = false
+        val showStableHomeBannerSlot = canShowHomeBottomBanner && AdManager.adsReady && !homeBannerFailed
+
+        LaunchedEffect(canShowHomeBottomBanner, AdManager.adsReady) {
+            if (!canShowHomeBottomBanner || !AdManager.adsReady) {
+                homeBannerLoaded = false
+                homeBannerFailed = false
+            }
         }
 
         Box(modifier = Modifier.fillMaxSize()) {
@@ -577,6 +583,8 @@ fun MessagesApp(
                                                 )
 
                                                 AppTab.CALLS -> CallsScreen(
+                                                    onOpenMenu = { scope.launch { drawerState.open() } },
+                                                    onOpenRemoveAds = { showRemoveAdsDialog = true },
                                                     onShowMessage = ::showToastMessage,
                                                 )
                                             }
@@ -592,7 +600,7 @@ fun MessagesApp(
                                                         ),
                                                         modifier = Modifier
                                                             .align(Alignment.BottomEnd)
-                                                            .then(if (homeBannerLoaded) Modifier else Modifier.navigationBarsPadding())
+                                                            .then(if (showStableHomeBannerSlot) Modifier else Modifier.navigationBarsPadding())
                                                             .padding(
                                                                 end = 20.dp,
                                                                 bottom = if (isExpanded || isInboxSelectionMode) 24.dp else 96.dp,
@@ -612,7 +620,7 @@ fun MessagesApp(
                                                     FloatingBottomNavBar(
                                                         selectedTab = uiState.selectedTab,
                                                         onTabSelected = messagesViewModel::selectTab,
-                                                        applyNavigationBarsPadding = !homeBannerLoaded,
+                                                        applyNavigationBarsPadding = !showStableHomeBannerSlot,
                                                         modifier = Modifier.align(Alignment.BottomCenter),
                                                     )
                                                 }
@@ -623,11 +631,16 @@ fun MessagesApp(
                                             AnchoredAdaptiveBanner(
                                                 placement = AdPlacement.BANNER_HOME_BOTTOM,
                                                 visible = true,
-                                                onLoadedChange = { homeBannerLoaded = it },
+                                                reserveWhileLoading = true,
+                                                onLoadedChange = {
+                                                    homeBannerLoaded = it
+                                                    if (it) homeBannerFailed = false
+                                                },
+                                                onLoadFailed = { homeBannerFailed = true },
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .background(MaterialTheme.colorScheme.surface)
-                                                    .then(if (homeBannerLoaded) Modifier.navigationBarsPadding() else Modifier),
+                                                    .then(if (showStableHomeBannerSlot) Modifier.navigationBarsPadding() else Modifier),
                                             )
                                         }
                                     }

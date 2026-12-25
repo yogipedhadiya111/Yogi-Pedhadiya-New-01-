@@ -14,6 +14,11 @@
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
 
+    <!-- Call Log permission (Google Play restricted): requested ONLY after ROLE_CALL_SCREENING
+         or ROLE_DIALER eligibility is confirmed and the user accepts the explicit explanation screen.
+         Requires an approved Google Play Permissions Declaration Form before store release. -->
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+
     <!-- Optional notifications: Quick Access shortcuts & daily tips (no foreground service) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -132,6 +137,17 @@
                 <data android:scheme="smsto" />
                 <data android:scheme="mms" />
                 <data android:scheme="mmsto" />
+            </intent-filter>
+        </service>
+
+        <!-- Native Android Caller ID & Spam screening service for ROLE_CALL_SCREENING eligibility.
+             Filters only against the user's local blocked-numbers list; never logs or transmits numbers. -->
+        <service
+            android:name=".calls.MessaFlowCallScreeningService"
+            android:exported="true"
+            android:permission="android.permission.BIND_SCREENING_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.CallScreeningService" />
             </intent-filter>
         </service>
 

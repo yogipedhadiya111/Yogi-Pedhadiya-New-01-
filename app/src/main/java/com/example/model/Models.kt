@@ -184,7 +184,7 @@ sealed interface SmsLoadState {
 }
 
 data class AppPreferencesState(
-    val themeMode: ThemeMode = ThemeMode.DARK,
+    val themeMode: ThemeMode = ThemeMode.LIGHT,
     val language: AppLanguage = AppLanguage.SYSTEM,
     val notificationsEnabled: Boolean = false,
     val onboardingCompleted: Boolean = false,

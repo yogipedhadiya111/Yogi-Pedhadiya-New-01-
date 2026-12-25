@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -173,7 +174,9 @@ fun AnchoredAdaptiveBanner(
     modifier: Modifier = Modifier,
     visible: Boolean = true,
     showTopDivider: Boolean = true,
+    reserveWhileLoading: Boolean = false,
     onLoadedChange: (Boolean) -> Unit = {},
+    onLoadFailed: () -> Unit = {},
 ) {
     val imeVisible = WindowInsets.isImeVisible
     val shouldShowSlot = AdManager.adsReady && visible && !imeVisible
@@ -191,8 +194,16 @@ fun AnchoredAdaptiveBanner(
     ) {
         val context = LocalContext.current
         val widthDp = maxWidth.value.toInt().coerceAtLeast(320)
+        val reservedHeightDp = remember(context, widthDp) {
+            runCatching {
+                AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, widthDp)
+                    .height
+                    .coerceAtLeast(50)
+            }.getOrDefault(60)
+        }
         val adView = remember(context, placement) { AdView(context) }
         var loaded by remember(adView) { mutableStateOf(false) }
+        var failed by remember(adView) { mutableStateOf(false) }
 
         LaunchedEffect(adView, widthDp, placement) {
             val unitId = AdConfig.unitId(context, placement)
@@ -215,6 +226,7 @@ fun AnchoredAdaptiveBanner(
                             }
                         }
                         AdDiagnostics.logAdLoaded(appContext, "BANNER_${placement.name}", unitId)
+                        failed = false
                         loaded = true
                         onLoadedChange(true)
                     }
@@ -222,7 +234,9 @@ fun AnchoredAdaptiveBanner(
                     override fun onAdFailedToLoad(adError: LoadAdError) {
                         AdDiagnostics.logAdLoadFailure(appContext, "BANNER_${placement.name}", unitId, adError)
                         loaded = false
+                        failed = true
                         onLoadedChange(false)
+                        onLoadFailed()
                     }
                 },
             )
@@ -252,6 +266,7 @@ fun AnchoredAdaptiveBanner(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = reservedHeightDp.dp)
                         .padding(vertical = 2.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -261,6 +276,16 @@ fun AnchoredAdaptiveBanner(
                     )
                 }
             }
+        } else if (reserveWhileLoading && !failed) {
+            // Reserve the exact adaptive banner height while actively loading so bottom nav never jumps.
+            // Collapses immediately if loading fails (no-fill/offline) or ads are disabled.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = reservedHeightDp.dp)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(vertical = 2.dp),
+            )
         }
     }
 }

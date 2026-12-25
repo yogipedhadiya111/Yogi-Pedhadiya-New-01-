@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material.icons.outlined.Password
 import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Email
@@ -395,7 +396,7 @@ fun FloatingBottomNavBar(
                             },
                             contentDescription = null,
                             tint = tint,
-                            modifier = Modifier.size(23.dp),
+                            modifier = Modifier.size(24.dp),
                         )
                     },
                 )
@@ -405,8 +406,8 @@ fun FloatingBottomNavBar(
                     onClick = { onTabSelected(AppTab.AI_CHAT) },
                     testTag = "nav_tab_ai_chat",
                     modifier = Modifier.weight(1f),
-                    iconContent = { _ ->
-                        AiBadgeIcon(selected = selectedTab == AppTab.AI_CHAT)
+                    iconContent = { tint ->
+                        AiBadgeIcon(selected = selectedTab == AppTab.AI_CHAT, tint = tint)
                     },
                 )
                 FloatingNavItem(
@@ -424,7 +425,7 @@ fun FloatingBottomNavBar(
                             },
                             contentDescription = null,
                             tint = tint,
-                            modifier = Modifier.size(23.dp),
+                            modifier = Modifier.size(24.dp),
                         )
                     },
                 )
@@ -487,35 +488,16 @@ private fun FloatingNavItem(
 }
 
 @Composable
-fun AiBadgeIcon(selected: Boolean) {
-    Box(contentAlignment = Alignment.Center) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(if (selected) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = "Ai",
-                color = MessagesBlue,
-                fontFamily = PlusJakartaSans,
-                fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
-                letterSpacing = (-0.4).sp,
-                maxLines = 1,
-            )
-        }
-        Icon(
-            imageVector = Icons.Outlined.AutoAwesome,
-            contentDescription = null,
-            tint = if (selected) MessagesBlue else MessagesBlue.copy(alpha = 0.85f),
-            modifier = Modifier
-                .size(10.dp)
-                .align(Alignment.TopEnd)
-                .offset(x = 2.dp, y = (-2).dp),
-        )
-    }
+fun AiBadgeIcon(
+    selected: Boolean,
+    tint: Color = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+) {
+    Icon(
+        imageVector = if (selected) Icons.Rounded.AutoAwesome else Icons.Outlined.AutoAwesome,
+        contentDescription = null,
+        tint = tint,
+        modifier = Modifier.size(24.dp),
+    )
 }
 
 @Composable
