@@ -12,11 +12,12 @@
 
     <ImageView
         android:id="@+id/qa_app_logo"
-        android:layout_width="28dp"
-        android:layout_height="28dp"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
         android:contentDescription="@string/qa_notif_title"
-        android:scaleType="centerCrop"
-        android:src="@drawable/ic_messaflow_logo" />
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_notif_messaflow"
+        android:tint="#1E56EE" />
 
     <TextView
         android:id="@+id/qa_title"

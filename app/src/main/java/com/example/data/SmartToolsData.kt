@@ -56,4 +56,31 @@ object SmartToolsData {
             body = "Thank you so much for your help today — really appreciate it!",
         ),
     )
+
+    val categories: List<String> = templates.map { it.category }.distinct()
+
+    fun filterTemplates(
+        query: String,
+        selectedCategory: String?,
+        source: List<SmartTemplate> = templates,
+    ): List<SmartTemplate> {
+        val needle = query.trim().lowercase()
+        return source.filter { tpl ->
+            val matchesCategory = selectedCategory == null || tpl.category == selectedCategory
+            val matchesQuery = needle.isEmpty() ||
+                tpl.title.lowercase().contains(needle) ||
+                tpl.body.lowercase().contains(needle) ||
+                tpl.category.lowercase().contains(needle)
+            matchesCategory && matchesQuery
+        }
+    }
+
+    fun filterQuickReplies(
+        query: String,
+        source: List<String> = quickReplies,
+    ): List<String> {
+        val needle = query.trim().lowercase()
+        if (needle.isEmpty()) return source
+        return source.filter { it.lowercase().contains(needle) }
+    }
 }

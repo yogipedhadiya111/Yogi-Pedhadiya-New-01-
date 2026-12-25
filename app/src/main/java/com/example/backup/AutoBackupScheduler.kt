@@ -122,6 +122,10 @@ class AutoBackupWorker(
                 appVersion = BuildConfig.VERSION_NAME,
             )
 
+            if (isStopped) {
+                return Result.retry()
+            }
+
             var uploadResult = GoogleDriveBackupClient.uploadEncryptedBackup(
                 accessToken = accessToken,
                 accountEmail = email,
@@ -135,7 +139,7 @@ class AutoBackupWorker(
 
             // Retry once with refreshed token on HTTP 401.
             val err = (uploadResult.exceptionOrNull() as? BackupDriveException)?.backupError
-            if (err is BackupError.SignedOut) {
+            if (err is BackupError.SignedOut && !isStopped) {
                 GoogleDriveBackupClient.clearCachedToken(applicationContext, accessToken)
                 val retryAuth = GoogleDriveBackupClient.requestDriveAuthorization(
                     context = applicationContext,
@@ -180,20 +184,23 @@ class AutoBackupWorker(
         nowMs: Long,
         error: BackupError,
     ): Result {
-        return when (error) {
-            BackupError.Offline -> {
-                backupPrefs.recordAutoBackupRun(nowMs, AutoBackupRunStatus.OFFLINE)
+        return when {
+            error.isRetryableDriveError() -> {
+                backupPrefs.recordAutoBackupRun(
+                    nowMs,
+                    if (error is BackupError.Offline) AutoBackupRunStatus.OFFLINE else AutoBackupRunStatus.FAILED,
+                )
                 Result.retry()
             }
-            BackupError.SignedOut, BackupError.OAuthNotConfigured -> {
+            error is BackupError.SignedOut || error is BackupError.OAuthNotConfigured -> {
                 backupPrefs.recordAutoBackupRun(nowMs, AutoBackupRunStatus.SIGNED_OUT)
                 Result.failure()
             }
-            BackupError.QuotaExceeded -> {
+            error is BackupError.QuotaExceeded -> {
                 backupPrefs.recordAutoBackupRun(nowMs, AutoBackupRunStatus.QUOTA_EXCEEDED)
                 Result.failure()
             }
-            BackupError.PermissionDenied -> {
+            error is BackupError.PermissionDenied -> {
                 backupPrefs.recordAutoBackupRun(nowMs, AutoBackupRunStatus.PERMISSION_DENIED)
                 Result.failure()
             }

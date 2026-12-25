@@ -7,7 +7,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.BitmapFactory
 import android.os.Build
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
@@ -250,6 +249,7 @@ object NotificationHelper {
 
         val notification = NotificationCompat.Builder(context, CHANNEL_QUICK_ACCESS)
             .setSmallIcon(R.drawable.ic_notif_messaflow)
+            .setColor(ContextCompat.getColor(context, R.color.messaflow_notif_accent))
             .setContentTitle(context.getString(R.string.qa_notif_title))
             .setContentText(context.getString(R.string.qa_notif_subtitle))
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
@@ -591,9 +591,6 @@ object NotificationHelper {
         }
         val shareText = "$displayTitle\n${template.message}"
         val contentAction = destinationToAction(template.destinationScreen)
-        val largeIcon = runCatching {
-            BitmapFactory.decodeResource(context.resources, R.drawable.ic_messaflow_logo)
-        }.getOrNull()
 
         val dismissIntent = PendingIntent.getBroadcast(
             context,
@@ -604,6 +601,7 @@ object NotificationHelper {
 
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notif_messaflow)
+            .setColor(ContextCompat.getColor(context, R.color.messaflow_notif_accent))
             .setContentTitle(displayTitle)
             .setContentText(template.message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(template.message))
@@ -621,10 +619,6 @@ object NotificationHelper {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
-
-        if (largeIcon != null) {
-            builder.setLargeIcon(largeIcon)
-        }
 
         // Action 1: Send Wish (opens existing SMS composer with greeting prefilled — user chooses recipient & confirms)
         builder.addAction(

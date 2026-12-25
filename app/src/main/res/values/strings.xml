@@ -156,7 +156,7 @@
     <string name="drawer_theme_mode">Theme Mode</string>
     <string name="drawer_app_language">App Language</string>
     <string name="drawer_backup_restore">Backup &amp; Restore</string>
-    <string name="drawer_more_options">More Option</string>
+    <string name="drawer_more_options">More Options</string>
     <string name="drawer_help_feedback">Help &amp; Feedback</string>
     <string name="drawer_rate_app">Rate App</string>
     <string name="remove_ads_title">Remove Ads</string>
@@ -322,7 +322,7 @@
     <string name="menu_play_game">Play Game</string>
     <string name="menu_try_now">Try Now</string>
     <string name="menu_rate_us">Rate Us</string>
-    <string name="menu_more_app_ad">More App (AD)</string>
+    <string name="menu_more_app_ad">More Apps (AD)</string>
     <string name="promo_destination_unconfigured">This destination is not configured in this build yet. No external page or purchase was opened.</string>
 
     <!-- Theme Mode screen -->
@@ -536,6 +536,12 @@
     <string name="backup_error_oauth_not_configured">Google Drive OAuth is not configured for this app signature yet. Enable Drive API and add the Android OAuth client (package + SHA-1) in Google Cloud Console.</string>
     <string name="backup_error_drive_api">Google Drive request failed (HTTP %1$d).</string>
     <string name="backup_error_generic">Backup operation failed. Please try again.</string>
+    <string name="backup_error_not_found">Cloud backup was not found on Google Drive. Refresh status or create a new backup.</string>
+    <string name="backup_error_rate_limited">Google Drive is temporarily busy. Wait a moment and retry.</string>
+    <string name="backup_retry_passphrase">Try again</string>
+    <string name="backup_checking_drive_subtitle">Checking Google Drive…</string>
+    <string name="backup_sign_in_to_check_subtitle">Sign in to check for backups</string>
+    <string name="backup_no_cloud_backup_subtitle">No cloud backup found</string>
 
     <!-- Caller ID, Spam & Recent Calls -->
     <string name="calls_search_hint">Search calls</string>
@@ -571,4 +577,51 @@
     <string name="calls_direction_rejected">Rejected call</string>
     <string name="calls_direction_blocked">Blocked call</string>
     <string name="calls_direction_voicemail">Voicemail</string>
+
+    <!-- AI Chat Smart Tools redesign -->
+    <string name="ai_status_local_tools">Local tools</string>
+    <string name="ai_status_on_device">On-device AI</string>
+    <string name="ai_status_cloud_test">Cloud test (%1$d/%2$d)</string>
+    <string name="ai_card_title_checking">Checking on-device AI…</string>
+    <string name="ai_card_title_downloadable">Gemini Nano available</string>
+    <string name="ai_card_title_downloading">Downloading Gemini Nano…</string>
+    <string name="ai_card_title_ready">Gemini Nano ready</string>
+    <string name="ai_card_title_unavailable">On-device AI unavailable</string>
+    <string name="ai_card_summary_checking">Checking device support…</string>
+    <string name="ai_card_summary_downloadable">Optional local model ready to install.</string>
+    <string name="ai_card_summary_downloading">Installing local model…</string>
+    <string name="ai_card_summary_ready">Private on-device replies ready.</string>
+    <string name="ai_card_summary_unavailable">Offline replies and templates are ready below.</string>
+    <string name="ai_details_show">Details</string>
+    <string name="ai_details_hide">Hide</string>
+    <string name="ai_search_hint">Search replies &amp; templates</string>
+    <string name="ai_search_clear_cd">Clear search</string>
+    <string name="ai_suggested_replies_title">Suggested replies</string>
+    <string name="ai_tap_to_copy">Tap to copy</string>
+    <string name="ai_templates_title">Message templates</string>
+    <string name="ai_category_all">All</string>
+    <string name="ai_copy_action">Copy</string>
+    <string name="ai_share_action">Share</string>
+    <string name="ai_copy_reply_cd">Copy reply: %1$s</string>
+    <string name="ai_copy_template_cd">Copy template: %1$s</string>
+    <string name="ai_share_template_cd">Share template: %1$s</string>
+    <string name="ai_share_chooser_title">Share message template</string>
+    <string name="ai_empty_search_title">No matches found</string>
+    <string name="ai_empty_search_subtitle">Try another keyword or clear your filters.</string>
+    <string name="ai_clear_filters">Clear filters</string>
+    <string name="ai_thinking">Thinking…</string>
+    <string name="ai_photo_attached_badge">1 photo attached</string>
+    <string name="ai_photo_attached_chip">1 photo attached for this question</string>
+    <string name="ai_attach_photo_cd">Select 1 photo for AI question</string>
+    <string name="ai_remove_photo_cd">Remove attached photo</string>
+    <string name="ai_selected_photo_cd">Selected photo preview</string>
+    <string name="ai_nano_privacy_notice">Running privately on your device with Gemini Nano. SMS, OTP, contact, and bank messages are never read automatically.</string>
+    <string name="ai_cloud_privacy_notice">Optional Cloud Gemini test mode (%1$d/%2$d session limit). Only text or photo you send leaves your device. No Meta API.</string>
+    <string name="ai_empty_nano_title">Ask on-device Gemini Nano</string>
+    <string name="ai_empty_cloud_title">Optional Cloud Gemini Test</string>
+    <string name="ai_empty_prompt_subtitle">Type text, paste a snippet, or attach 1 photo for this question. Your SMS inbox is never imported automatically.</string>
+    <string name="ai_otp_inline_warning">Remove real OTPs, PINs, or account numbers before sending externally.</string>
+    <string name="ai_cloud_limit_reached">Session test limit reached (%1$d/%2$d). Turn off Cloud Gemini or return to Local tools.</string>
+    <string name="unread_message_cd">1 unread message</string>
+    <string name="unread_messages_cd">%1$d unread messages</string>
 </resources>

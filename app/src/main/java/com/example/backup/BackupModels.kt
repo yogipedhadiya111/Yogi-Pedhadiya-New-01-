@@ -129,6 +129,13 @@ enum class RetryAction {
     BACKUP_NOW,
     REFRESH_REMOTE,
     DOWNLOAD_FOR_RESTORE,
+    ENTER_PASSPHRASE,
+}
+
+fun BackupError.isRetryableDriveError(): Boolean = when (this) {
+    BackupError.Offline -> true
+    is BackupError.DriveApiError -> code == 429 || code in 500..504
+    else -> false
 }
 
 object BackupRules {

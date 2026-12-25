@@ -24,6 +24,8 @@ class AdConfigTest {
         assertEquals("ca-app-pub-6045802280980686/3330423535", AdPlacement.NATIVE_LANGUAGE_LARGE.productionUnitId)
         assertEquals("ca-app-pub-6045802280980686/8834031652", AdPlacement.INTERSTITIAL.productionUnitId)
         assertEquals("ca-app-pub-6045802280980686/5556674778", AdConfig.PROD_GENERIC_INLINE_BANNER)
+        assertEquals(AdConfig.PROD_GENERIC_INLINE_BANNER, AdPlacement.BANNER_AI_CHAT.productionUnitId)
+        assertEquals(AdConfig.TEST_BANNER, AdPlacement.BANNER_AI_CHAT.testUnitId)
     }
 
     @Test

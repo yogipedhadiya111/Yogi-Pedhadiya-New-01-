@@ -123,4 +123,34 @@ class NotificationsAndUiLogicTest {
         assertEquals(0, NotificationHelper.nextTemplateIndex(9))
         assertEquals(1, NotificationHelper.nextTemplateIndex(-1))
     }
+
+    @Test
+    fun notificationSmallIcon_isPureWhite24dpEvenOddSilhouette() {
+        val iconFile = java.io.File("src/main/res/drawable/ic_notif_messaflow.xml")
+        assertTrue("Expected ic_notif_messaflow.xml to exist", iconFile.exists())
+        val xml = iconFile.readText()
+        assertTrue(xml.contains("""android:width="24dp""""))
+        assertTrue(xml.contains("""android:height="24dp""""))
+        assertTrue(xml.contains("""android:viewportWidth="24""""))
+        assertTrue(xml.contains("""android:viewportHeight="24""""))
+        assertTrue(xml.contains("""android:fillColor="#FFFFFFFF""""))
+        assertTrue(xml.contains("""android:fillType="evenOdd""""))
+        assertFalse(xml.contains("<gradient"))
+        assertFalse(xml.contains("<bitmap"))
+    }
+
+    @Test
+    fun quickAccessLayouts_useVectorSilhouetteInsteadOfSquareLogo() {
+        val paths = listOf(
+            "src/main/res/layout/notification_quick_access_collapsed.xml",
+            "src/main/res/layout/notification_quick_access_expanded.xml",
+            "src/main/res/layout-night/notification_quick_access_collapsed.xml",
+            "src/main/res/layout-night/notification_quick_access_expanded.xml",
+        )
+        paths.forEach { path ->
+            val xml = java.io.File(path).readText()
+            assertTrue("$path should use @drawable/ic_notif_messaflow", xml.contains("@drawable/ic_notif_messaflow"))
+            assertFalse("$path must not use square @drawable/ic_messaflow_logo", xml.contains("@drawable/ic_messaflow_logo"))
+        }
+    }
 }

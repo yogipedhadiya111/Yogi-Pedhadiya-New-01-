@@ -54,6 +54,15 @@ enum class AdPlacement(
         productionUnitId = AdConfig.PROD_BANNER_BLOCKED,
         testUnitId = AdConfig.TEST_BANNER,
     ),
+    /**
+     * Inline adaptive banner for the AI Chat Smart Tools section.
+     * Reuses the existing verified PROD_GENERIC_INLINE_BANNER unit ID until
+     * a dedicated AI Chat ad unit is created in AdMob Console.
+     */
+    BANNER_AI_CHAT(
+        productionUnitId = AdConfig.PROD_GENERIC_INLINE_BANNER,
+        testUnitId = AdConfig.TEST_BANNER,
+    ),
     NATIVE_LANGUAGE_LARGE(
         productionUnitId = AdConfig.PROD_NATIVE_LANGUAGE_LARGE,
         testUnitId = AdConfig.TEST_NATIVE,

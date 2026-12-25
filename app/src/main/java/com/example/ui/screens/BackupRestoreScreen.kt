@@ -11,8 +11,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -57,7 +55,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -66,8 +63,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.ads.AdManager
-import com.example.ads.AdPlacement
-import com.example.ads.AnchoredAdaptiveBanner
 import com.example.backup.AutoBackupFrequency
 import com.example.backup.AutoBackupRunStatus
 import com.example.backup.BackupError
@@ -75,7 +70,6 @@ import com.example.backup.BackupOperationState
 import com.example.backup.BackupRules
 import com.example.backup.BackupViewModel
 import com.example.backup.RetryAction
-import com.google.android.libraries.ads.mobile.sdk.banner.AdSize
 import java.util.Date
 
 private enum class PassphraseDialogMode {
@@ -95,7 +89,6 @@ fun BackupRestoreScreen(
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onBack)
-    val context = LocalContext.current
     val uiState by backupViewModel.uiState.collectAsStateWithLifecycle()
 
     var passphraseDialogMode by remember { mutableStateOf(PassphraseDialogMode.NONE) }
@@ -103,10 +96,9 @@ fun BackupRestoreScreen(
     var showAccountActionsDialog by remember { mutableStateOf(false) }
     var showDeleteCloudConfirm by remember { mutableStateOf(false) }
     var showDisconnectConfirm by remember { mutableStateOf(false) }
-    var backupBannerFailed by remember(AdManager.adsReady) { mutableStateOf(false) }
 
     // Prevent fullscreen App Open / Interstitial interruptions during sign-in, backup, or restore.
-    // The bottom anchored adaptive banner remains live and consent-gated below.
+    // No ads are rendered anywhere inside this sensitive OAuth/backup/restore screen.
     DisposableEffect(Unit) {
         AdManager.isSensitiveFlowActive = true
         backupViewModel.refreshEnvironmentState()
@@ -354,12 +346,19 @@ fun BackupRestoreScreen(
                                                     when (uiState.pendingRetryAction) {
                                                         RetryAction.BACKUP_NOW -> passphraseDialogMode = PassphraseDialogMode.BACKUP_NOW
                                                         RetryAction.DOWNLOAD_FOR_RESTORE -> backupViewModel.downloadRemoteBackupForRestore()
+                                                        RetryAction.ENTER_PASSPHRASE -> passphraseDialogMode = PassphraseDialogMode.RESTORE_DECRYPT
                                                         else -> backupViewModel.refreshRemoteBackupMetadata()
                                                     }
                                                 },
                                                 modifier = Modifier.testTag("backup_retry_button"),
                                             ) {
-                                                Text(stringResource(R.string.backup_retry_action))
+                                                Text(
+                                                    if (uiState.pendingRetryAction == RetryAction.ENTER_PASSPHRASE) {
+                                                        stringResource(R.string.backup_retry_passphrase)
+                                                    } else {
+                                                        stringResource(R.string.backup_retry_action)
+                                                    }
+                                                )
                                             }
                                         }
                                     }
@@ -387,10 +386,15 @@ fun BackupRestoreScreen(
                 )
 
                 // Card 3: Restore (strictly disabled until a valid backup exists)
+                val restoreDisabledSubtitle = when {
+                    uiState.isCheckingRemote -> stringResource(R.string.backup_checking_drive_subtitle)
+                    !uiState.isSignedIn -> stringResource(R.string.backup_sign_in_to_check_subtitle)
+                    else -> stringResource(R.string.backup_no_cloud_backup_subtitle)
+                }
                 BackupOptionRowCard(
                     icon = Icons.Outlined.Restore,
                     title = stringResource(R.string.backup_restore_short_title),
-                    subtitle = remoteSubtitle ?: stringResource(R.string.backup_select_backup_subtitle),
+                    subtitle = remoteSubtitle ?: restoreDisabledSubtitle,
                     enabled = uiState.canRestoreFromDrive,
                     showChevron = uiState.canRestoreFromDrive,
                     onClick = backupViewModel::downloadRemoteBackupForRestore,
@@ -407,40 +411,6 @@ fun BackupRestoreScreen(
                     onClick = { showAutoBackupDialog = true },
                     testTag = "backup_automatic_row",
                 )
-            }
-        }
-
-        // Stable bottom AdMob anchored adaptive banner area above the Android navigation bar.
-        // Live creative is supplied exclusively by AdMob (test ads in debug, production in release).
-        if (AdManager.adsReady && !backupBannerFailed) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.background),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                val widthDp = maxWidth.value.toInt().coerceAtLeast(320)
-                val reservedHeightDp = remember(context, widthDp) {
-                    runCatching {
-                        AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, widthDp)
-                            .height
-                            .coerceAtLeast(50)
-                    }.getOrDefault(60)
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = reservedHeightDp.dp)
-                        .padding(top = 8.dp),
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    AnchoredAdaptiveBanner(
-                        placement = AdPlacement.BANNER_HOME_BOTTOM,
-                        showTopDivider = true,
-                        onLoadedChange = { loaded -> if (loaded) backupBannerFailed = false },
-                        onLoadFailed = { backupBannerFailed = true },
-                    )
-                }
             }
         }
     }
@@ -678,6 +648,10 @@ private fun backupErrorText(error: BackupError): String = when (error) {
     BackupError.OAuthNotConfigured -> stringResource(R.string.backup_error_oauth_not_configured)
     BackupError.PassphraseRequired -> stringResource(R.string.backup_passphrase_min_length, BackupRules.MIN_PASSPHRASE_LENGTH)
     BackupError.RoleRequiredForSms -> stringResource(R.string.backup_restore_role_needed)
-    is BackupError.DriveApiError -> stringResource(R.string.backup_error_drive_api, error.code)
+    is BackupError.DriveApiError -> when (error.code) {
+        404 -> stringResource(R.string.backup_error_not_found)
+        429 -> stringResource(R.string.backup_error_rate_limited)
+        else -> stringResource(R.string.backup_error_drive_api, error.code)
+    }
     is BackupError.Unknown -> stringResource(R.string.backup_error_generic)
 }

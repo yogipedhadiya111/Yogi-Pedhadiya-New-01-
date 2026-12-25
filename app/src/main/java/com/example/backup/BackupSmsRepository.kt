@@ -16,6 +16,16 @@ import kotlinx.coroutines.withContext
  * - Never deletes or overwrites existing device messages during restore.
  * - Skips duplicate messages using a SHA-256 fingerprint of normalized address, timestamp, and body.
  */
+data class SmsRestoreResult(
+    val insertedCount: Int,
+    val skippedDuplicateCount: Int,
+    val failedCount: Int,
+)
+
+/**
+ * Inserts only non-duplicate SMS records. Existing messages are never deleted or overwritten.
+ * Per-row provider errors are counted cleanly so valid records continue to restore.
+ */
 object BackupSmsRepository {
     private const val TAG = "BackupSmsRepository"
     private const val MAX_SMS_RECORDS_PER_BACKUP = 20_000
@@ -83,18 +93,14 @@ object BackupSmsRepository {
             }
         }
 
-    /**
-     * Inserts only non-duplicate SMS records. Existing messages are never deleted or overwritten.
-     * Returns Pair(insertedCount, skippedDuplicateCount).
-     */
     suspend fun restoreSmsRecords(
         context: Context,
         records: List<SmsBackupRecord>,
-    ): Result<Pair<Int, Int>> = withContext(Dispatchers.IO) {
+    ): Result<SmsRestoreResult> = withContext(Dispatchers.IO) {
         if (!DefaultSmsHelper.isDefaultSmsApp(context) || !DefaultSmsHelper.hasReadSmsPermission(context)) {
             return@withContext Result.failure(SecurityException("ROLE_SMS and READ_SMS required"))
         }
-        if (records.isEmpty()) return@withContext Result.success(0 to 0)
+        if (records.isEmpty()) return@withContext Result.success(SmsRestoreResult(0, 0, 0))
 
         try {
             val existingFingerprints = HashSet<String>()
@@ -125,7 +131,12 @@ object BackupSmsRepository {
 
             var inserted = 0
             var skipped = 0
+            var failed = 0
             records.forEach { rec ->
+                if (rec.address.isBlank() || rec.dateMs <= 0L) {
+                    failed++
+                    return@forEach
+                }
                 val fingerprint = BackupRules.computeSmsFingerprint(rec.address, rec.dateMs, rec.body)
                 if (!existingFingerprints.add(fingerprint)) {
                     skipped++
@@ -140,12 +151,18 @@ object BackupSmsRepository {
                     put(Telephony.Sms.READ, if (rec.read) 1 else 0)
                     put(Telephony.Sms.TYPE, if (isSent) Telephony.Sms.MESSAGE_TYPE_SENT else Telephony.Sms.MESSAGE_TYPE_INBOX)
                 }
-                val insertedUri = context.contentResolver.insert(uri, values)
-                if (insertedUri != null) {
-                    inserted++
+                try {
+                    val insertedUri = context.contentResolver.insert(uri, values)
+                    if (insertedUri != null) {
+                        inserted++
+                    } else {
+                        failed++
+                    }
+                } catch (_: Exception) {
+                    failed++
                 }
             }
-            Result.success(inserted to skipped)
+            Result.success(SmsRestoreResult(inserted, skipped, failed))
         } catch (e: SecurityException) {
             Log.w(TAG, "SMS restore denied (${e.javaClass.simpleName})")
             Result.failure(e)

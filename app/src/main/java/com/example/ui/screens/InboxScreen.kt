@@ -102,7 +102,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ads.AdConfig
 import com.example.ads.AdPlacement
@@ -143,10 +145,14 @@ fun InboxScreen(
     onDeleteSelected: (List<String>, () -> Unit) -> Unit,
     onRetryLoadSms: () -> Unit,
     onSelectionModeChange: (Boolean) -> Unit = {},
+    onOpenRemoveAds: (() -> Unit)? = null,
     bottomBannerLoaded: Boolean = false,
+    isExpanded: Boolean = false,
+    bottomOverlayPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
+    val isDark = LocalMessagesExtraColors.current.isDark
     var pendingDeleteConversation by remember { mutableStateOf<Conversation?>(null) }
     var pendingCategoryConversation by remember { mutableStateOf<Conversation?>(null) }
     var showBulkDeleteDialog by remember { mutableStateOf(false) }
@@ -345,6 +351,7 @@ fun InboxScreen(
                 query = uiState.searchQuery,
                 onQueryChange = onSearchQueryChange,
                 onOpenMenu = onOpenMenu,
+                onOpenRemoveAds = onOpenRemoveAds,
             )
         }
 
@@ -443,6 +450,12 @@ fun InboxScreen(
 
             else -> {
                 val navBottom = if (bottomBannerLoaded) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                val listBottomPadding = when {
+                    isSelectionMode -> navBottom + 96.dp
+                    isExpanded -> navBottom + 98.dp
+                    bottomOverlayPadding > 0.dp -> bottomOverlayPadding + 88.dp
+                    else -> navBottom + 188.dp
+                }
                 val inlineAdAfterSet = remember(filteredConversations.size, showInlineNativeAds) {
                     if (showInlineNativeAds) {
                         AdConfig.inlineNativeInsertAfterIndices(filteredConversations.size).toSet()
@@ -467,7 +480,7 @@ fun InboxScreen(
                             .testTag("conversation_list"),
                         contentPadding = PaddingValues(
                             top = 4.dp,
-                            bottom = navBottom + if (isSelectionMode) 112.dp else 188.dp,
+                            bottom = listBottomPadding,
                         ),
                     ) {
                         if (showHomeTopNativeAd) {
@@ -538,6 +551,14 @@ fun InboxScreen(
                                     style = NativeAdStyle.INLINE,
                                     cacheKey = "home_inline_$slot",
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                )
+                            } else if (index < filteredConversations.lastIndex) {
+                                HorizontalDivider(
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(
+                                        alpha = if (isDark) 0.28f else 0.45f,
+                                    ),
+                                    modifier = Modifier.padding(start = 74.dp, end = 16.dp),
                                 )
                             }
                         }
@@ -871,13 +892,19 @@ private fun InboxTopBar(
     query: String,
     onQueryChange: (String) -> Unit,
     onOpenMenu: () -> Unit,
+    onOpenRemoveAds: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 6.dp),
+            .padding(
+                start = 8.dp,
+                end = if (onOpenRemoveAds != null) 8.dp else 16.dp,
+                top = 8.dp,
+                bottom = 6.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         IconButton(
             onClick = onOpenMenu,
@@ -940,6 +967,34 @@ private fun InboxTopBar(
                             modifier = Modifier.size(20.dp),
                         )
                     }
+                }
+            }
+        }
+
+        if (onOpenRemoveAds != null) {
+            val removeAdsCd = stringResource(R.string.remove_ads_title)
+            IconButton(
+                onClick = onOpenRemoveAds,
+                modifier = Modifier
+                    .testTag("inbox_remove_ads_button")
+                    .semantics { contentDescription = removeAdsCd },
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Text(
+                        text = stringResource(R.string.ad_label).uppercase() + "S",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.4.sp,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                    )
                 }
             }
         }
@@ -1038,6 +1093,12 @@ private fun SwipeableConversationItem(
     }
 }
 
+internal fun formatUnreadBadgeCount(unreadCount: Int): String? = when {
+    unreadCount <= 1 -> null
+    unreadCount > 99 -> "99+"
+    else -> unreadCount.toString()
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ConversationRow(
@@ -1086,13 +1147,14 @@ private fun ConversationRow(
                     onClick = onClick,
                     onLongClick = onLongClick,
                 )
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .heightIn(min = 72.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (isSelected) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary)
                         .testTag("selected_avatar_${conversation.id}"),
@@ -1102,14 +1164,14 @@ private fun ConversationRow(
                         imageVector = Icons.Rounded.Check,
                         contentDescription = selectedStateLabel,
                         tint = Color.White,
-                        modifier = Modifier.size(26.dp),
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             } else {
                 SenderAvatar(
                     initial = conversation.avatarInitial,
                     colorIndex = conversation.avatarColorIndex,
-                    size = 48.dp,
+                    size = 44.dp,
                     isPhoneNumberOnly = isPhoneOnly,
                 )
             }
@@ -1156,10 +1218,11 @@ private fun ConversationRow(
                     Text(
                         text = conversation.timestampLabel,
                         style = MaterialTheme.typography.bodySmall.copy(
+                            fontWeight = if (conversation.unreadCount > 0) FontWeight.SemiBold else FontWeight.Normal,
                             textDirection = TextDirection.Ltr,
                         ),
                         color = if (conversation.unreadCount > 0) {
-                            MaterialTheme.colorScheme.secondary
+                            MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
@@ -1173,21 +1236,56 @@ private fun ConversationRow(
                     Text(
                         text = conversation.preview,
                         style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = if (conversation.unreadCount > 0) FontWeight.Medium else FontWeight.Normal,
                             textDirection = TextDirection.Content,
                         ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (conversation.unreadCount > 0) {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                     if (conversation.unreadCount > 0) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(9.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary),
-                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        val badgeText = formatUnreadBadgeCount(conversation.unreadCount)
+                        if (badgeText != null) {
+                            val unreadCd = stringResource(R.string.unread_messages_cd, conversation.unreadCount)
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(min = 20.dp)
+                                    .widthIn(min = 20.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                                    .padding(horizontal = 6.dp, vertical = 1.dp)
+                                    .testTag("unread_badge_${conversation.id}")
+                                    .semantics { contentDescription = unreadCd },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = badgeText,
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    ),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        } else {
+                            val unreadCd = stringResource(R.string.unread_message_cd)
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                                    .testTag("unread_dot_${conversation.id}")
+                                    .semantics { contentDescription = unreadCd },
+                            )
+                        }
                     }
                 }
 
@@ -1252,12 +1350,13 @@ private fun InboxLoadingSkeletonList(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .heightIn(min = 72.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .background(barColor),
                 )

@@ -24,12 +24,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Brightness6
 import androidx.compose.material.icons.outlined.MarkChatRead
 import androidx.compose.material.icons.outlined.PhoneDisabled
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Translate
@@ -66,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.R
 import com.example.model.AppScreen
+import com.example.model.AppTab
 import com.example.model.ThemeMode
 import com.example.ui.theme.MessaFlowBlue
 import com.example.ui.theme.MessaFlowIndigo
@@ -79,7 +83,11 @@ import com.example.ui.theme.MessaFlowIndigo
 @Composable
 fun MessagesNavigationDrawerSheet(
     currentScreen: AppScreen,
+    selectedTab: AppTab,
     @Suppress("UNUSED_PARAMETER") isCompactWidth: Boolean,
+    onSelectMessages: () -> Unit,
+    onSelectArchived: () -> Unit,
+    onSelectScheduled: () -> Unit,
     onSelectStarred: () -> Unit,
     onSelectMarkAllRead: () -> Unit,
     onSelectBlockAndSpam: () -> Unit,
@@ -153,7 +161,31 @@ fun MessagesNavigationDrawerSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Primary menu items in exact existing order
+            // Primary menu items in exact required order
+            DrawerMenuRow(
+                icon = Icons.Outlined.Sms,
+                label = stringResource(R.string.drawer_messages),
+                selected = currentScreen is AppScreen.Home && selectedTab == AppTab.INBOX,
+                onClick = onSelectMessages,
+                testTag = "drawer_item_messages",
+            )
+            DrawerDivider()
+            DrawerMenuRow(
+                icon = Icons.Outlined.Archive,
+                label = stringResource(R.string.drawer_archived),
+                selected = currentScreen is AppScreen.Archived,
+                onClick = onSelectArchived,
+                testTag = "drawer_item_archived",
+            )
+            DrawerDivider()
+            DrawerMenuRow(
+                icon = Icons.Outlined.Schedule,
+                label = stringResource(R.string.drawer_scheduled),
+                selected = currentScreen is AppScreen.Scheduled,
+                onClick = onSelectScheduled,
+                testTag = "drawer_item_scheduled",
+            )
+            DrawerDivider()
             DrawerMenuRow(
                 icon = Icons.Outlined.StarOutline,
                 label = stringResource(R.string.drawer_starred),
@@ -456,6 +488,7 @@ fun ThemeModePickerDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .testTag("drawer_theme_option_${mode.name.lowercase()}")
                             .clickable { onSelect(mode) }
                             .padding(vertical = 8.dp),

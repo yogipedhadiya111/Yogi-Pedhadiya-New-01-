@@ -211,6 +211,9 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                     isAccountSwitch && !previousEmail.isNullOrBlank() &&
                         !previousEmail.equals(info.email, ignoreCase = true)
                 if (switchedToDifferentAccount) {
+                    pendingRestoreRawEnvelope = null
+                    pendingRestorePayload = null
+                    pendingRestorePreview = null
                     backupPrefs.clearAccountAndRemoteState()
                     KeystorePassphraseVault.clearPassphrase(appContext)
                     AutoBackupScheduler.applySchedule(appContext, AutoBackupFrequency.OFF)
@@ -226,17 +229,24 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                         lastBackupSmsCount = if (switchedToDifferentAccount) 0 else it.lastBackupSmsCount,
                         autoBackupFrequency = if (switchedToDifferentAccount) AutoBackupFrequency.OFF else it.autoBackupFrequency,
                         hasAutoBackupKeyStored = if (switchedToDifferentAccount) false else it.hasAutoBackupKeyStored,
+                        restorePreview = if (switchedToDifferentAccount) null else it.restorePreview,
                         operationState = BackupOperationState.Idle,
+                        pendingRetryAction = null,
                     )
                 }
                 fetchRemoteMetadataWithToken(token, info.email)
             },
             onFailure = { ex ->
                 val err = (ex as? BackupDriveException)?.backupError ?: BackupError.SignedOut
+                if (err is BackupError.SignedOut) {
+                    GoogleDriveBackupClient.clearCachedToken(appContext, token)
+                    cachedAccessToken = null
+                }
+                val retryable = err.isRetryableDriveError()
                 _uiState.update {
                     it.copy(
-                        operationState = BackupOperationState.Error(err, canRetry = err is BackupError.Offline),
-                        pendingRetryAction = if (err is BackupError.Offline) RetryAction.REFRESH_REMOTE else null,
+                        operationState = BackupOperationState.Error(err, canRetry = retryable),
+                        pendingRetryAction = if (retryable) RetryAction.REFRESH_REMOTE else null,
                     )
                 }
             },
@@ -275,11 +285,12 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                     cachedAccessToken?.let { GoogleDriveBackupClient.clearCachedToken(appContext, it) }
                     cachedAccessToken = null
                 }
+                val retryable = err.isRetryableDriveError()
                 _uiState.update {
                     it.copy(
                         isCheckingRemote = false,
-                        operationState = BackupOperationState.Error(err, canRetry = err is BackupError.Offline),
-                        pendingRetryAction = if (err is BackupError.Offline) RetryAction.REFRESH_REMOTE else null,
+                        operationState = BackupOperationState.Error(err, canRetry = retryable),
+                        pendingRetryAction = if (retryable) RetryAction.REFRESH_REMOTE else null,
                     )
                 }
             },
@@ -390,13 +401,20 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                 onSuccess = { metadata ->
                     backupPrefs.recordSuccessfulBackup(metadata)
                     var keySaved = KeystorePassphraseVault.hasStoredPassphrase(appContext)
+                    var keySaveFailed = false
                     if (saveForAutoBackup) {
                         keySaved = KeystorePassphraseVault.storePassphrase(appContext, passphrase).isSuccess
+                        keySaveFailed = !keySaved
                     }
-                    val smsNote = if (includeSms && !canReadSms) {
+                    val baseNote = if (includeSms && !canReadSms) {
                         "Backup saved (settings only — grant default SMS role to include SMS)."
                     } else {
                         "Encrypted backup saved to Google Drive (${metadata.smsCount} SMS, ${BackupRules.formatByteSize(metadata.sizeBytes)})."
+                    }
+                    val smsNote = if (keySaveFailed) {
+                        "$baseNote Auto-backup key could not be saved on this device."
+                    } else {
+                        baseNote
                     }
                     _uiState.update {
                         it.copy(
@@ -416,13 +434,14 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                         GoogleDriveBackupClient.clearCachedToken(appContext, accessToken)
                         cachedAccessToken = null
                     }
+                    val retryable = err.isRetryableDriveError()
                     _uiState.update {
                         it.copy(
                             operationState = BackupOperationState.Error(
                                 err,
-                                canRetry = err is BackupError.Offline || err is BackupError.DriveApiError,
+                                canRetry = retryable,
                             ),
-                            pendingRetryAction = if (err is BackupError.Offline || err is BackupError.DriveApiError) {
+                            pendingRetryAction = if (retryable) {
                                 RetryAction.BACKUP_NOW
                             } else {
                                 null
@@ -492,10 +511,20 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             },
             onFailure = { ex ->
                 val err = (ex as? BackupDriveException)?.backupError ?: BackupError.Offline
+                if (err is BackupError.SignedOut) {
+                    GoogleDriveBackupClient.clearCachedToken(appContext, accessToken)
+                    cachedAccessToken = null
+                }
+                val isNotFound = err is BackupError.DriveApiError && err.code == 404
+                if (isNotFound) {
+                    backupPrefs.saveRemoteMetadata(null)
+                }
+                val retryable = err.isRetryableDriveError()
                 _uiState.update {
                     it.copy(
-                        operationState = BackupOperationState.Error(err, canRetry = err is BackupError.Offline),
-                        pendingRetryAction = if (err is BackupError.Offline) RetryAction.DOWNLOAD_FOR_RESTORE else null,
+                        remoteBackup = if (isNotFound) null else it.remoteBackup,
+                        operationState = BackupOperationState.Error(err, canRetry = retryable),
+                        pendingRetryAction = if (retryable) RetryAction.DOWNLOAD_FOR_RESTORE else null,
                     )
                 }
             },
@@ -508,7 +537,20 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         pendingRestoreRawEnvelope = null
         pendingRestorePayload = null
         pendingRestorePreview = null
-        _uiState.update { it.copy(restorePreview = null) }
+        _uiState.update { state ->
+            val op = state.operationState
+            val clearError = op is BackupOperationState.Error &&
+                (op.error is BackupError.WrongPassphrase || op.error is BackupError.InvalidBackup)
+            state.copy(
+                restorePreview = null,
+                operationState = if (clearError) BackupOperationState.Idle else op,
+                pendingRetryAction = if (state.pendingRetryAction == RetryAction.ENTER_PASSPHRASE) {
+                    null
+                } else {
+                    state.pendingRetryAction
+                },
+            )
+        }
     }
 
     fun decryptPendingBackupWithPassphrase(passphrase: CharArray) {
@@ -518,7 +560,10 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         }
         viewModelScope.launch {
             _uiState.update {
-                it.copy(operationState = BackupOperationState.Working("Verifying integrity & decrypting…", 0.5f))
+                it.copy(
+                    operationState = BackupOperationState.Working("Verifying integrity & decrypting…", 0.5f),
+                    pendingRetryAction = null,
+                )
             }
             val result = withContext(Dispatchers.Default) {
                 try {
@@ -549,26 +594,42 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                                 it.copy(
                                     operationState = BackupOperationState.Idle,
                                     restorePreview = preview,
+                                    pendingRetryAction = null,
                                 )
                             }
                         },
                         onFailure = {
+                            pendingRestoreRawEnvelope = null
+                            pendingRestorePreview = null
                             _uiState.update {
                                 it.copy(
-                                    operationState = BackupOperationState.Error(BackupError.InvalidBackup, canRetry = false)
+                                    operationState = BackupOperationState.Error(BackupError.InvalidBackup, canRetry = false),
+                                    pendingRetryAction = null,
                                 )
                             }
                         },
                     )
                 },
                 onFailure = { ex ->
-                    val err = if (ex is WrongPassphraseException) {
-                        BackupError.WrongPassphrase
+                    if (ex is WrongPassphraseException && pendingRestoreRawEnvelope != null) {
+                        _uiState.update {
+                            it.copy(
+                                operationState = BackupOperationState.Error(
+                                    BackupError.WrongPassphrase,
+                                    canRetry = true,
+                                ),
+                                pendingRetryAction = RetryAction.ENTER_PASSPHRASE,
+                            )
+                        }
                     } else {
-                        BackupError.InvalidBackup
-                    }
-                    _uiState.update {
-                        it.copy(operationState = BackupOperationState.Error(err, canRetry = false))
+                        pendingRestoreRawEnvelope = null
+                        pendingRestorePreview = null
+                        _uiState.update {
+                            it.copy(
+                                operationState = BackupOperationState.Error(BackupError.InvalidBackup, canRetry = false),
+                                pendingRetryAction = null,
+                            )
+                        }
                     }
                 },
             )
@@ -587,6 +648,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             val settingsResult = withContext(Dispatchers.IO) {
                 prefsStore.mergeFromBackupJson(payload.preferencesJson)
             }
+            val settingsFailed = settingsResult.isFailure
             val settingsCount = settingsResult.getOrNull()?.let { s ->
                 1 + s.archivedCount + s.starredThreadsCount + s.starredMessagesCount +
                     s.blockedCount + s.overridesCount + s.scheduledCount
@@ -594,6 +656,8 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
 
             var restoredSms = 0
             var skippedDupes = 0
+            var failedSms = 0
+            var smsReadError = false
             var roleRequired = false
             if (restoreSmsIfAllowed && payload.smsRecords.isNotEmpty()) {
                 val eligible = DefaultSmsHelper.isDefaultSmsApp(appContext) &&
@@ -602,11 +666,17 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                     roleRequired = true
                 } else {
                     val smsResult = BackupSmsRepository.restoreSmsRecords(appContext, payload.smsRecords)
-                    smsResult.onSuccess { (ins, skip) ->
-                        restoredSms = ins
-                        skippedDupes = skip
-                    }.onFailure {
-                        roleRequired = true
+                    smsResult.onSuccess { res ->
+                        restoredSms = res.insertedCount
+                        skippedDupes = res.skippedDuplicateCount
+                        failedSms = res.failedCount
+                    }.onFailure { ex ->
+                        if (ex is SecurityException) {
+                            roleRequired = true
+                        } else {
+                            smsReadError = true
+                            failedSms = payload.smsRecords.size
+                        }
                     }
                 }
             }
@@ -621,14 +691,30 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             )
             _restoreCompleted.tryEmit(summary)
             val msg = buildString {
-                append("Restore complete: ")
-                append("$restoredSms SMS added")
-                if (skippedDupes > 0) append(", $skippedDupes duplicates skipped")
-                append(", $settingsCount settings merged.")
-                if (roleRequired) append(" Set MessaFlow as default SMS app to restore SMS text.")
+                if (settingsFailed && smsReadError) {
+                    append("Restore encountered errors: settings and SMS could not be applied.")
+                } else {
+                    append("Restore complete: ")
+                    append("$restoredSms SMS added")
+                    if (skippedDupes > 0) append(", $skippedDupes duplicates skipped")
+                    if (failedSms > 0) append(", $failedSms SMS failed")
+                    if (settingsFailed) {
+                        append(", settings could not be merged.")
+                    } else {
+                        append(", $settingsCount settings merged.")
+                    }
+                    if (roleRequired) append(" Set MessaFlow as default SMS app to restore SMS text.")
+                    if (smsReadError) append(" Some SMS records could not be written.")
+                }
             }
             _uiState.update {
-                it.copy(operationState = BackupOperationState.Success(msg))
+                it.copy(
+                    operationState = if (settingsFailed && restoredSms == 0 && smsReadError) {
+                        BackupOperationState.Error(BackupError.Unknown("restore"), canRetry = false)
+                    } else {
+                        BackupOperationState.Success(msg)
+                    },
+                )
             }
         }
     }
@@ -760,8 +846,24 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             },
             onFailure = { ex ->
                 val err = (ex as? BackupDriveException)?.backupError ?: BackupError.Offline
-                _uiState.update {
-                    it.copy(operationState = BackupOperationState.Error(err, canRetry = err is BackupError.Offline))
+                if (err is BackupError.SignedOut) {
+                    GoogleDriveBackupClient.clearCachedToken(appContext, accessToken)
+                    cachedAccessToken = null
+                }
+                if (err is BackupError.DriveApiError && err.code == 404) {
+                    backupPrefs.saveRemoteMetadata(null)
+                    _uiState.update {
+                        it.copy(
+                            remoteBackup = null,
+                            operationState = BackupOperationState.Success("Cloud backup was already removed from Google Drive."),
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            operationState = BackupOperationState.Error(err, canRetry = err.isRetryableDriveError()),
+                        )
+                    }
                 }
             },
         )
@@ -828,6 +930,11 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
             }
             GoogleDriveBackupClient.revokeAccess(appContext, email)
             cachedAccessToken = null
+            pendingAuthAction = null
+            clearPendingPassphrase()
+            pendingRestoreRawEnvelope = null
+            pendingRestorePayload = null
+            pendingRestorePreview = null
             backupPrefs.clearAccountAndRemoteState()
             KeystorePassphraseVault.clearPassphrase(appContext)
             AutoBackupScheduler.applySchedule(appContext, AutoBackupFrequency.OFF)

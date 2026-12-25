@@ -26,8 +26,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.FloatingActionButton
@@ -44,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,8 +51,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -139,6 +141,7 @@ fun MessagesApp(
     var isInboxSelectionMode by remember { mutableStateOf(false) }
     var homeBannerLoaded by remember { mutableStateOf(false) }
     var homeBannerFailed by remember { mutableStateOf(false) }
+    var floatingNavBarHeightPx by remember { mutableIntStateOf(0) }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
 
     val isEligibleForAppOpen by rememberUpdatedState(
@@ -318,6 +321,8 @@ fun MessagesApp(
     val imeVisible = WindowInsets.isImeVisible
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isExpanded = maxWidth >= 840.dp
+        val isSmallPhone = maxWidth < 360.dp
+        val measuredNavBarHeightDp = with(LocalDensity.current) { floatingNavBarHeightPx.toDp() }
         val canShowHomeBottomBanner = !isExpanded &&
             !isInboxSelectionMode &&
             !imeVisible &&
@@ -391,7 +396,21 @@ fun MessagesApp(
                         drawerContent = {
                             MessagesNavigationDrawerSheet(
                                 currentScreen = uiState.screen,
+                                selectedTab = uiState.selectedTab,
                                 isCompactWidth = !isExpanded,
+                                onSelectMessages = {
+                                    scope.launch { drawerState.close() }
+                                    messagesViewModel.selectTab(AppTab.INBOX)
+                                    messagesViewModel.navigateHome()
+                                },
+                                onSelectArchived = {
+                                    scope.launch { drawerState.close() }
+                                    messagesViewModel.openArchived()
+                                },
+                                onSelectScheduled = {
+                                    scope.launch { drawerState.close() }
+                                    messagesViewModel.openScheduled()
+                                },
                                 onSelectStarred = {
                                     scope.launch { drawerState.close() }
                                     messagesViewModel.openStarred()
@@ -554,7 +573,14 @@ fun MessagesApp(
                                                     },
                                                     onRetryLoadSms = messagesViewModel::loadRealSms,
                                                     onSelectionModeChange = { active -> isInboxSelectionMode = active },
+                                                    onOpenRemoveAds = { showRemoveAdsDialog = true },
                                                     bottomBannerLoaded = homeBannerLoaded,
+                                                    isExpanded = isExpanded,
+                                                    bottomOverlayPadding = if (!isExpanded && !isInboxSelectionMode) {
+                                                        measuredNavBarHeightDp
+                                                    } else {
+                                                        0.dp
+                                                    },
                                                 )
 
                                                 AppTab.AI_CHAT -> AiChatScreen(
@@ -580,6 +606,9 @@ fun MessagesApp(
                                                     onSendPrompt = aiChatViewModel::sendPrompt,
                                                     onClearChat = aiChatViewModel::clearChat,
                                                     isExpanded = isExpanded,
+                                                    bottomOverlayPadding = with(LocalDensity.current) {
+                                                        floatingNavBarHeightPx.toDp()
+                                                    },
                                                 )
 
                                                 AppTab.CALLS -> CallsScreen(
@@ -590,9 +619,20 @@ fun MessagesApp(
                                             }
 
                                                 if (uiState.selectedTab == AppTab.INBOX) {
+                                                    val fabSize = if (isSmallPhone) 56.dp else 58.dp
+                                                    val fabGlyphSize = if (isSmallPhone) 28.dp else 30.dp
+                                                    val hasMeasuredNavBar = !isExpanded &&
+                                                        !isInboxSelectionMode &&
+                                                        measuredNavBarHeightDp > 0.dp
+                                                    val applyFabNavInset = !showStableHomeBannerSlot && !hasMeasuredNavBar
+                                                    val fabBottomPadding = when {
+                                                        isExpanded || isInboxSelectionMode -> 24.dp
+                                                        hasMeasuredNavBar -> measuredNavBarHeightDp + 14.dp
+                                                        else -> 96.dp
+                                                    }
                                                     FloatingActionButton(
                                                         onClick = { messagesViewModel.openNewMessageDialog() },
-                                                        shape = RoundedCornerShape(16.dp),
+                                                        shape = RoundedCornerShape(18.dp),
                                                         containerColor = MaterialTheme.colorScheme.primary,
                                                         contentColor = Color.White,
                                                         elevation = FloatingActionButtonDefaults.elevation(
@@ -600,28 +640,34 @@ fun MessagesApp(
                                                         ),
                                                         modifier = Modifier
                                                             .align(Alignment.BottomEnd)
-                                                            .then(if (showStableHomeBannerSlot) Modifier else Modifier.navigationBarsPadding())
+                                                            .then(if (applyFabNavInset) Modifier.navigationBarsPadding() else Modifier)
                                                             .padding(
                                                                 end = 20.dp,
-                                                                bottom = if (isExpanded || isInboxSelectionMode) 24.dp else 96.dp,
+                                                                bottom = fabBottomPadding,
                                                             )
-                                                            .size(56.dp)
+                                                            .size(fabSize)
                                                             .testTag("compose_fab"),
                                                     ) {
                                                         Icon(
-                                                            imageVector = Icons.Rounded.ChatBubble,
+                                                            painter = painterResource(id = R.drawable.ic_compose_messaflow_v3),
                                                             contentDescription = stringResource(R.string.compose_new_message),
-                                                            modifier = Modifier.size(24.dp),
+                                                            tint = Color.Unspecified,
+                                                            modifier = Modifier.size(fabGlyphSize),
                                                         )
                                                     }
                                                 }
 
-                                                if (!isExpanded && !isInboxSelectionMode) {
+                                                val hideBottomNavForAiIme = imeVisible && uiState.selectedTab == AppTab.AI_CHAT
+                                                if (!isExpanded && !isInboxSelectionMode && !hideBottomNavForAiIme) {
                                                     FloatingBottomNavBar(
                                                         selectedTab = uiState.selectedTab,
                                                         onTabSelected = messagesViewModel::selectTab,
                                                         applyNavigationBarsPadding = !showStableHomeBannerSlot,
-                                                        modifier = Modifier.align(Alignment.BottomCenter),
+                                                        modifier = Modifier
+                                                            .align(Alignment.BottomCenter)
+                                                            .onSizeChanged { size ->
+                                                                floatingNavBarHeightPx = size.height
+                                                            },
                                                     )
                                                 }
                                             }

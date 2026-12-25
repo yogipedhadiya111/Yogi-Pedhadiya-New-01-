@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -8,18 +9,22 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -36,17 +41,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.DeleteSweep
-import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -58,7 +59,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,7 +69,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -81,13 +80,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.data.SmartToolsData
 import com.example.model.AiChatMessage
 import com.example.model.AiEngineMode
-import com.example.model.OnDeviceAiStatus
-import com.example.model.SmartTemplate
 import com.example.ui.theme.LocalMessagesExtraColors
 import com.example.ui.theme.StatusSuccess
 import com.example.ui.theme.StatusWarning
@@ -97,6 +94,7 @@ import com.example.viewmodel.AiSendState
 
 private val SENSITIVE_OTP_PATTERN = Regex("\\b\\d{4,8}\\b")
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AiChatScreen(
     uiState: AiChatUiState,
@@ -113,6 +111,8 @@ fun AiChatScreen(
     onSendPrompt: (String) -> Unit,
     onClearChat: () -> Unit,
     isExpanded: Boolean = false,
+    bottomOverlayPadding: Dp = 0.dp,
+    onShareSmartText: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -125,17 +125,36 @@ fun AiChatScreen(
     var showCloudOptInDialog by remember { mutableStateOf(false) }
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
+    val imeVisible = WindowInsets.isImeVisible
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val safeBottomPadding = when {
+        imeVisible -> 16.dp
+        isExpanded -> navBarBottom + 24.dp
+        bottomOverlayPadding > 0.dp -> bottomOverlayPadding + 16.dp
+        else -> navBarBottom + 116.dp
+    }
+
     val listState = rememberLazyListState()
     val isSending = uiState.sendState is AiSendState.Loading
     val cloudLimitReached = uiState.activeEngine == AiEngineMode.OPTIONAL_CLOUD_GEMINI &&
         uiState.cloudPromptsUsed >= uiState.maxCloudPrompts
 
+    val shareChooserTitle = stringResource(R.string.ai_share_chooser_title)
+    val defaultShareAction: (String) -> Unit = remember(context, shareChooserTitle) {
+        { text ->
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            val chooser = Intent.createChooser(sendIntent, shareChooserTitle)
+            runCatching { context.startActivity(chooser) }
+        }
+    }
+
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
-        if (uri != null) {
-            onSelectPhoto(uri)
-        }
+        if (uri != null) onSelectPhoto(uri)
     }
 
     LaunchedEffect(uiState.selectedPhotoUri) {
@@ -190,174 +209,67 @@ fun AiChatScreen(
             .statusBarsPadding()
             .imePadding(),
     ) {
-        // Header with clear active engine label
-        Row(
+        // Branded AI Chat Header
+        AiChatHeader(
+            activeEngine = uiState.activeEngine,
+            cloudPromptsUsed = uiState.cloudPromptsUsed,
+            maxCloudPrompts = uiState.maxCloudPrompts,
+            hasMessages = uiState.messages.isNotEmpty(),
+            onDisableCloudGemini = onDisableCloudGemini,
+            onClearChat = onClearChat,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.tab_ai_chat),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                ActiveEngineBadge(
-                    activeEngine = uiState.activeEngine,
-                    cloudPromptsUsed = uiState.cloudPromptsUsed,
-                    maxCloudPrompts = uiState.maxCloudPrompts,
-                )
-            }
-            if (uiState.activeEngine == AiEngineMode.OPTIONAL_CLOUD_GEMINI) {
-                TextButton(
-                    onClick = onDisableCloudGemini,
-                    modifier = Modifier.testTag("ai_disable_cloud_button"),
-                ) {
-                    Text(stringResource(R.string.ai_turn_off))
-                }
-            }
-            if (uiState.messages.isNotEmpty()) {
-                IconButton(
-                    onClick = onClearChat,
-                    modifier = Modifier.testTag("ai_clear_chat_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteSweep,
-                        contentDescription = stringResource(R.string.ai_clear_chat),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
+                .widthIn(max = 720.dp)
+                .align(Alignment.CenterHorizontally)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        )
 
         if (uiState.activeEngine == AiEngineMode.SMART_TOOLS) {
-            // Privacy-friendly local Smart Tools view (no paid/cloud API used by default!)
-            SmartToolsSection(
+            AiSmartToolsSection(
                 onDeviceStatus = uiState.onDeviceStatus,
                 statusDetail = uiState.onDeviceStatusDetail,
                 downloadProgressLabel = uiState.downloadProgressLabel,
                 onRecheckOnDeviceAi = onRecheckOnDeviceAi,
                 onDownloadOnDeviceAi = onDownloadOnDeviceAi,
                 onCopySmartText = onCopySmartText,
-                bottomPadding = if (isExpanded) 24.dp else 112.dp,
+                onShareSmartText = onShareSmartText ?: defaultShareAction,
+                bottomPadding = safeBottomPadding,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
             )
         } else {
-            // Active AI Chat (On-device Gemini Nano OR explicitly enabled optional Cloud Gemini test)
-            Surface(
+            // Active AI Chat (On-device Gemini Nano or optional Cloud Gemini test)
+            ActiveEngineNoticeBanner(
+                activeEngine = uiState.activeEngine,
+                cloudPromptsUsed = uiState.cloudPromptsUsed,
+                maxCloudPrompts = uiState.maxCloudPrompts,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .widthIn(max = 720.dp)
+                    .align(Alignment.CenterHorizontally)
                     .padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Shield,
-                        contentDescription = null,
-                        tint = if (uiState.activeEngine == AiEngineMode.ON_DEVICE_NANO) {
-                            StatusSuccess
-                        } else {
-                            StatusWarning
-                        },
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = if (uiState.activeEngine == AiEngineMode.ON_DEVICE_NANO) {
-                            "Running privately on your device with Gemini Nano. SMS, OTP, contact, and bank messages are never read automatically."
-                        } else {
-                            "Optional Cloud Gemini test mode (${uiState.cloudPromptsUsed}/${uiState.maxCloudPrompts} session limit). Only text/photo you send leaves your device. No Meta API."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            )
 
             if (uiState.messages.isEmpty()) {
-                Column(
+                AiChatEmptyPromptState(
+                    activeEngine = uiState.activeEngine,
+                    supportsImageInput = uiState.supportsImageInput,
+                    onPasteClick = {
+                        val pasted = clipboard.getText()?.text.orEmpty()
+                        if (pasted.isNotBlank()) inputText = pasted
+                    },
+                    onPickPhotoClick = {
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
                         .widthIn(max = 520.dp)
-                        .align(Alignment.CenterHorizontally)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 28.dp, vertical = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_empty_ai_chat_1797958672642),
-                        contentDescription = stringResource(R.string.ai_empty_title),
-                        modifier = Modifier
-                            .size(136.dp)
-                            .clip(RoundedCornerShape(26.dp)),
-                        contentScale = ContentScale.Crop,
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Text(
-                        text = if (uiState.activeEngine == AiEngineMode.ON_DEVICE_NANO) {
-                            "Ask on-device Gemini Nano"
-                        } else {
-                            "Optional Cloud Gemini Test"
-                        },
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Type text, paste a snippet, or attach 1 photo for this question. Your SMS inbox is never imported automatically.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                val pasted = clipboard.getText()?.text.orEmpty()
-                                if (pasted.isNotBlank()) inputText = pasted
-                            },
-                            modifier = Modifier.testTag("ai_paste_clipboard_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.ContentPaste,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.ai_paste_button))
-                        }
-                        if (uiState.supportsImageInput) {
-                            OutlinedButton(
-                                onClick = {
-                                    photoPickerLauncher.launch(
-                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                    )
-                                },
-                                modifier = Modifier.testTag("ai_pick_photo_empty_button"),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.AddPhotoAlternate,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(stringResource(R.string.ai_one_photo))
-                            }
-                        }
-                    }
-                }
+                        .align(Alignment.CenterHorizontally),
+                )
             } else {
                 LazyColumn(
                     state = listState,
@@ -370,10 +282,7 @@ fun AiChatScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    items(
-                        items = uiState.messages,
-                        key = { it.id },
-                    ) { message ->
+                    items(items = uiState.messages, key = { it.id }) { message ->
                         AiMessageBubble(message = message)
                     }
                 }
@@ -383,6 +292,8 @@ fun AiChatScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .widthIn(max = 720.dp)
+                        .align(Alignment.CenterHorizontally)
                         .padding(horizontal = 20.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -394,184 +305,61 @@ fun AiChatScreen(
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = "Remove real OTPs, PINs, or account numbers before sending externally.",
+                        text = stringResource(R.string.ai_otp_inline_warning),
                         style = MaterialTheme.typography.bodySmall,
                         color = StatusWarning,
                     )
                 }
             }
 
-            // Single attached photo preview chip (strictly max 1 photo per question)
             if (uiState.selectedPhotoUri != null) {
-                Surface(
+                AttachedPhotoChip(
+                    bitmap = previewBitmap,
+                    onRemove = onClearPhoto,
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 720.dp)
                         .align(Alignment.CenterHorizontally)
                         .padding(horizontal = 16.dp, vertical = 4.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        val bmp = previewBitmap
-                        if (bmp != null) {
-                            Image(
-                                bitmap = bmp.asImageBitmap(),
-                                contentDescription = "Selected photo preview",
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(8.dp)),
-                                contentScale = ContentScale.Crop,
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Outlined.Image,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.size(28.dp),
-                            )
-                        }
-                        Text(
-                            text = "1 photo attached for this question",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f),
-                        )
-                        IconButton(
-                            onClick = onClearPhoto,
-                            modifier = Modifier.testTag("ai_remove_photo_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Close,
-                                contentDescription = "Remove attached photo",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-                }
+                )
             }
 
             if (cloudLimitReached) {
                 Text(
-                    text = "Session test limit reached (${uiState.maxCloudPrompts}/${uiState.maxCloudPrompts}). Turn off Cloud Gemini or return to Smart Tools.",
+                    text = stringResource(
+                        R.string.ai_cloud_limit_reached,
+                        uiState.maxCloudPrompts,
+                        uiState.maxCloudPrompts,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = StatusWarning,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                    modifier = Modifier
+                        .widthIn(max = 720.dp)
+                        .align(Alignment.CenterHorizontally)
+                        .padding(horizontal = 20.dp, vertical = 4.dp),
                 )
             }
 
-            // Input bar
-            Row(
+            AiComposerBar(
+                inputText = inputText,
+                onInputChange = { inputText = it },
+                supportsImageInput = uiState.supportsImageInput,
+                hasSelectedPhoto = uiState.selectedPhotoUri != null,
+                isSending = isSending,
+                cloudLimitReached = cloudLimitReached,
+                onPickPhoto = {
+                    photoPickerLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
+                onSend = { triggerSend(inputText) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 720.dp)
                     .align(Alignment.CenterHorizontally)
                     .padding(horizontal = 16.dp)
-                    .padding(top = 6.dp, bottom = if (isExpanded) 24.dp else 104.dp),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (uiState.supportsImageInput) {
-                    IconButton(
-                        onClick = {
-                            photoPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
-                        },
-                        enabled = !isSending && !cloudLimitReached,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainer)
-                            .testTag("ai_attach_photo_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.AddPhotoAlternate,
-                            contentDescription = "Select 1 photo for AI question",
-                            tint = if (uiState.selectedPhotoUri != null) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                }
-
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 13.dp),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        if (inputText.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.ai_input_hint),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        BasicTextField(
-                            value = inputText,
-                            onValueChange = { inputText = it },
-                            maxLines = 4,
-                            enabled = !cloudLimitReached,
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                color = MaterialTheme.colorScheme.onSurface,
-                            ),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("ai_chat_input"),
-                        )
-                    }
-                }
-
-                val canSend = (inputText.isNotBlank() || uiState.selectedPhotoUri != null) &&
-                    !isSending && !cloudLimitReached
-                IconButton(
-                    onClick = { triggerSend(inputText) },
-                    enabled = canSend,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (canSend) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.surfaceContainerHigh
-                        )
-                        .testTag("ai_chat_send_button"),
-                ) {
-                    if (isSending) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Send,
-                            contentDescription = stringResource(R.string.send_content_description),
-                            tint = if (canSend) Color.White
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-            }
+                    .padding(top = 6.dp, bottom = safeBottomPadding),
+            )
         }
     }
 
@@ -667,244 +455,259 @@ fun AiChatScreen(
 }
 
 @Composable
-private fun ActiveEngineBadge(
+private fun AiChatHeader(
     activeEngine: AiEngineMode,
     cloudPromptsUsed: Int,
     maxCloudPrompts: Int,
+    hasMessages: Boolean,
+    onDisableCloudGemini: () -> Unit,
+    onClearChat: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val (label, dotColor) = when (activeEngine) {
-        AiEngineMode.ON_DEVICE_NANO -> "On-device Gemini Nano · Private & free" to StatusSuccess
-        AiEngineMode.SMART_TOOLS -> "Smart Tools · Local & offline (no API)" to MaterialTheme.colorScheme.secondary
-        AiEngineMode.OPTIONAL_CLOUD_GEMINI -> "Optional Cloud Gemini test ($cloudPromptsUsed/$maxCloudPrompts)" to StatusWarning
+    val (statusLabel, dotColor) = when (activeEngine) {
+        AiEngineMode.ON_DEVICE_NANO -> stringResource(R.string.ai_status_on_device) to StatusSuccess
+        AiEngineMode.SMART_TOOLS -> stringResource(R.string.ai_status_local_tools) to MaterialTheme.colorScheme.primary
+        AiEngineMode.OPTIONAL_CLOUD_GEMINI ->
+            stringResource(R.string.ai_status_cloud_test, cloudPromptsUsed, maxCloudPrompts) to StatusWarning
     }
+
     Row(
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(dotColor),
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.AutoAwesome,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.tab_ai_chat),
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(dotColor),
+                )
+                Text(
+                    text = statusLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (activeEngine == AiEngineMode.OPTIONAL_CLOUD_GEMINI) {
+            TextButton(
+                onClick = onDisableCloudGemini,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("ai_disable_cloud_button"),
+            ) {
+                Text(stringResource(R.string.ai_turn_off))
+            }
+        }
+        if (hasMessages) {
+            IconButton(
+                onClick = onClearChat,
+                modifier = Modifier.testTag("ai_clear_chat_button"),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.DeleteSweep,
+                    contentDescription = stringResource(R.string.ai_clear_chat),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun SmartToolsSection(
-    onDeviceStatus: OnDeviceAiStatus,
-    statusDetail: String,
-    downloadProgressLabel: String?,
-    onRecheckOnDeviceAi: () -> Unit,
-    onDownloadOnDeviceAi: () -> Unit,
-    onCopySmartText: (String) -> Unit,
-    bottomPadding: androidx.compose.ui.unit.Dp,
+private fun ActiveEngineNoticeBanner(
+    activeEngine: AiEngineMode,
+    cloudPromptsUsed: Int,
+    maxCloudPrompts: Int,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Shield,
+                contentDescription = null,
+                tint = if (activeEngine == AiEngineMode.ON_DEVICE_NANO) StatusSuccess else StatusWarning,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = if (activeEngine == AiEngineMode.ON_DEVICE_NANO) {
+                    stringResource(R.string.ai_nano_privacy_notice)
+                } else {
+                    stringResource(R.string.ai_cloud_privacy_notice, cloudPromptsUsed, maxCloudPrompts)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AiChatEmptyPromptState(
+    activeEngine: AiEngineMode,
+    supportsImageInput: Boolean,
+    onPasteClick: () -> Unit,
+    onPickPhotoClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-            .padding(top = 4.dp, bottom = bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(horizontal = 28.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        // On-device Gemini Nano availability card
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+        Image(
+            painter = painterResource(id = R.drawable.img_empty_ai_chat_1797958672642),
+            contentDescription = stringResource(R.string.ai_empty_title),
+            modifier = Modifier
+                .size(132.dp)
+                .clip(RoundedCornerShape(24.dp)),
+            contentScale = ContentScale.Crop,
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            text = stringResource(
+                if (activeEngine == AiEngineMode.ON_DEVICE_NANO) {
+                    R.string.ai_empty_nano_title
+                } else {
+                    R.string.ai_empty_cloud_title
+                }
+            ),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = stringResource(R.string.ai_empty_prompt_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(
+                onClick = onPasteClick,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("ai_paste_clipboard_button"),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Icon(
+                    imageVector = Icons.Outlined.ContentPaste,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(stringResource(R.string.ai_paste_button))
+            }
+            if (supportsImageInput) {
+                OutlinedButton(
+                    onClick = onPickPhotoClick,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("ai_pick_photo_empty_button"),
                 ) {
                     Icon(
-                        imageVector = when (onDeviceStatus) {
-                            OnDeviceAiStatus.AVAILABLE -> Icons.Outlined.AutoAwesome
-                            OnDeviceAiStatus.DOWNLOADABLE, OnDeviceAiStatus.DOWNLOADING -> Icons.Outlined.Download
-                            else -> Icons.Outlined.CloudOff
-                        },
+                        imageVector = Icons.Outlined.AddPhotoAlternate,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(18.dp),
                     )
-                    Text(
-                        text = when (onDeviceStatus) {
-                            OnDeviceAiStatus.CHECKING -> "Checking Gemini Nano…"
-                            OnDeviceAiStatus.DOWNLOADABLE -> "Gemini Nano available to download"
-                            OnDeviceAiStatus.DOWNLOADING -> "Downloading Gemini Nano…"
-                            OnDeviceAiStatus.AVAILABLE -> "Gemini Nano ready"
-                            OnDeviceAiStatus.UNAVAILABLE -> "On-device AI unavailable"
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-
-                Text(
-                    text = statusDetail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                if (onDeviceStatus == OnDeviceAiStatus.DOWNLOADING && downloadProgressLabel != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                        )
-                        Text(
-                            text = downloadProgressLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.secondary,
-                        )
-                    }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (onDeviceStatus == OnDeviceAiStatus.DOWNLOADABLE) {
-                        Button(
-                            onClick = onDownloadOnDeviceAi,
-                            modifier = Modifier.testTag("download_gemini_nano_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Download,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.ai_download_nano))
-                        }
-                    }
-                    if (onDeviceStatus != OnDeviceAiStatus.CHECKING &&
-                        onDeviceStatus != OnDeviceAiStatus.DOWNLOADING
-                    ) {
-                        OutlinedButton(
-                            onClick = onRecheckOnDeviceAi,
-                            modifier = Modifier.testTag("recheck_on_device_ai_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Refresh,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.ai_recheck_short))
-                        }
-                    }
-                }
-
-                Text(
-                    text = stringResource(R.string.ai_no_paid_api_note),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        // Suggested Replies (100% local)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = "Suggested replies",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = "Tap any reply to copy locally — no messages leave your phone.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SmartToolsData.quickReplies.forEachIndexed { idx, reply ->
-                    Surface(
-                        modifier = Modifier
-                            .testTag("smart_reply_chip_$idx")
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(20.dp))
-                            .clickable { onCopySmartText(reply) },
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                text = reply,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                maxLines = 1,
-                            )
-                            Icon(
-                                imageVector = Icons.Outlined.ContentCopy,
-                                contentDescription = "Copy suggested reply",
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.ai_one_photo))
                 }
             }
         }
+    }
+}
 
-        // Local Message Templates
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = "Message templates",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            SmartToolsData.templates.forEach { template ->
-                TemplateCard(
-                    template = template,
-                    onCopy = { onCopySmartText(template.body) },
-                )
-            }
-        }
-
-        // Honest local-only status card (no paid or cloud AI configured in this build)
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+@Composable
+private fun AttachedPhotoChip(
+    bitmap: Bitmap?,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.ai_local_only_card_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = stringResource(R.string.ai_selected_photo_cd),
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(8.dp)),
+                    contentScale = ContentScale.Crop,
                 )
-                Text(
-                    text = stringResource(R.string.ai_local_only_card_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            } else {
+                Icon(
+                    imageVector = Icons.Outlined.Image,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+            Text(
+                text = stringResource(R.string.ai_photo_attached_chip),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(
+                onClick = onRemove,
+                modifier = Modifier.testTag("ai_remove_photo_button"),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Close,
+                    contentDescription = stringResource(R.string.ai_remove_photo_cd),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
@@ -912,43 +715,112 @@ private fun SmartToolsSection(
 }
 
 @Composable
-private fun TemplateCard(
-    template: SmartTemplate,
-    onCopy: () -> Unit,
+private fun AiComposerBar(
+    inputText: String,
+    onInputChange: (String) -> Unit,
+    supportsImageInput: Boolean,
+    hasSelectedPhoto: Boolean,
+    isSending: Boolean,
+    cloudLimitReached: Boolean,
+    onPickPhoto: () -> Unit,
+    onSend: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("smart_template_${template.id}"),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "${template.category} · ${template.title}",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = template.body,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        if (supportsImageInput) {
             IconButton(
-                onClick = onCopy,
-                modifier = Modifier.testTag("copy_template_${template.id}"),
+                onClick = onPickPhoto,
+                enabled = !isSending && !cloudLimitReached,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .testTag("ai_attach_photo_button"),
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.ContentCopy,
-                    contentDescription = "Copy ${template.title}",
-                    tint = MaterialTheme.colorScheme.secondary,
+                    imageVector = Icons.Outlined.AddPhotoAlternate,
+                    contentDescription = stringResource(R.string.ai_attach_photo_cd),
+                    tint = if (hasSelectedPhoto) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+
+        Surface(
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (inputText.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.ai_input_hint),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                BasicTextField(
+                    value = inputText,
+                    onValueChange = onInputChange,
+                    maxLines = 4,
+                    enabled = !cloudLimitReached,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("ai_chat_input"),
+                )
+            }
+        }
+
+        val canSend = (inputText.isNotBlank() || hasSelectedPhoto) && !isSending && !cloudLimitReached
+        IconButton(
+            onClick = onSend,
+            enabled = canSend,
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(
+                    if (canSend) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                )
+                .testTag("ai_chat_send_button"),
+        ) {
+            if (isSending) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.Send,
+                    contentDescription = stringResource(R.string.send_content_description),
+                    tint = if (canSend) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -1044,7 +916,7 @@ private fun AiMessageBubble(message: AiChatMessage) {
                             modifier = Modifier.size(14.dp),
                         )
                         Text(
-                            text = "1 photo attached",
+                            text = stringResource(R.string.ai_photo_attached_badge),
                             style = MaterialTheme.typography.labelSmall,
                             color = textColor.copy(alpha = 0.85f),
                         )
@@ -1066,10 +938,10 @@ private fun AiMessageBubble(message: AiChatMessage) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.secondary,
+                            color = MaterialTheme.colorScheme.primary,
                         )
                         Text(
-                            text = "Thinking…",
+                            text = stringResource(R.string.ai_thinking),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
