@@ -15,8 +15,8 @@ android {
     applicationId = "com.yogipedhadiya.sms.messages"
     minSdk = 24
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = 3
+    versionName = "1.2"
     buildConfigField("boolean", "ADMOB_TEST_ADS", providers.gradleProperty("admobTestAds").orElse("false").get())
     val rawMetaClientToken = providers.environmentVariable("META_CLIENT_TOKEN")
       .orElse(providers.gradleProperty("META_CLIENT_TOKEN"))
